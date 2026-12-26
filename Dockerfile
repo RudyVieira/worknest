@@ -36,21 +36,25 @@ RUN useradd -G www-data,root -u $uid -d /home/$user $user
 RUN mkdir -p /home/$user/.composer && \
     chown -R $user:$user /home/$user
 
+# Réglages PHP
+COPY docker/php/dev.ini /usr/local/etc/php/conf.d/zz-worknest.ini
+
 # Configuration du répertoire de travail
 WORKDIR /var/www/html
+RUN chown $user:$user /var/www/html
+
+# À partir d'ici tout est fait par l'utilisateur applicatif : vendor/ lui
+# appartient, ce qui permet de relancer Composer dans le conteneur.
+USER $user
+
+# Dépendances PHP (couche mise en cache tant que composer.lock ne change pas)
+COPY --chown=$user:$user composer.json composer.lock ./
+RUN composer install --no-interaction --no-scripts --no-autoloader
 
 # Copie des fichiers de l'application
 COPY --chown=$user:$user . /var/www/html
-
-# Installation des dépendances PHP
-RUN composer install --no-interaction --optimize-autoloader --no-dev
-
-# Permissions pour les répertoires Laravel
-RUN chown -R $user:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-RUN chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
-
-# Utilisation de l'utilisateur créé
-USER $user
+RUN composer dump-autoload --optimize \
+    && chmod -R 775 storage bootstrap/cache
 
 # Exposition du port
 EXPOSE 9000

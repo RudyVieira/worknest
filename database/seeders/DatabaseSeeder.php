@@ -10,9 +10,11 @@ use App\Models\Invoice;
 use Carbon\Carbon;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 use Zap\Enums\ScheduleTypes;
+use Zap\Models\SchedulePeriod;
 
 class DatabaseSeeder extends Seeder
 {
@@ -538,12 +540,25 @@ class DatabaseSeeder extends Seeder
                 "longitude" => 7.7525,
                 "capacity" => 35,
                 "price_per_hour" => 16,
-                "image" => "spaces/photo-1684769161054-2fa9a998dcb6.jpg",
+                "image" => "spaces/photo-1497215728101-856f4ea42174.jpg",
                 "description" => "Ambiance calme et élégante, idéale pour consultants et créatifs recherchant productivité et sérénité."
             ],
         ];
 
+        // Time slots from 8:00 to 20:00 (every 2 hours)
+        $timeSlots = [
+            ['08:00', '10:00'],
+            ['10:00', '12:00'],
+            ['12:00', '14:00'],
+            ['14:00', '16:00'],
+            ['16:00', '18:00'],
+            ['18:00', '20:00'],
+        ];
+        $timestamp = now();
+
         foreach ($spacesData as $spaceData) {
+            $this->publishSpaceImage($spaceData['image']);
+
             // Create the space
             $space = Space::create([
                 'name' => $spaceData['name'],
@@ -573,30 +588,30 @@ class DatabaseSeeder extends Seeder
             $endDate = Carbon::today()->addDays(180);
             $currentDate = $startDate->copy();
 
+            $periods = [];
+
             while ($currentDate->lte($endDate)) {
                 // Only create schedules for weekdays (Monday to Friday)
                 if ($currentDate->isWeekday()) {
-                    // Generate time slots from 8:00 to 20:00 (every 2 hours)
-                    $timeSlots = [
-                        ['08:00', '10:00'],
-                        ['10:00', '12:00'],
-                        ['12:00', '14:00'],
-                        ['14:00', '16:00'],
-                        ['16:00', '18:00'],
-                        ['18:00', '20:00'],
-                    ];
-
-                    foreach ($timeSlots as $slot) {
-                        $schedule->periods()->create([
+                    foreach ($timeSlots as [$startTime, $endTime]) {
+                        $periods[] = [
+                            'schedule_id' => $schedule->id,
                             'date' => $currentDate->toDateString(),
-                            'start_time' => $slot[0],
-                            'end_time' => $slot[1],
+                            'start_time' => $startTime,
+                            'end_time' => $endTime,
                             'is_available' => true,
-                        ]);
+                            'created_at' => $timestamp,
+                            'updated_at' => $timestamp,
+                        ];
                     }
                 }
 
                 $currentDate->addDay();
+            }
+
+            // Bulk insert: ~19 500 periods in total, one query per row took over 10 minutes
+            foreach (array_chunk($periods, 500) as $chunk) {
+                SchedulePeriod::insert($chunk);
             }
 
             $this->command->info("  ✓ {$space->name}");
@@ -604,5 +619,15 @@ class DatabaseSeeder extends Seeder
 
         $this->command->info('');
         $this->command->info('✓ All 25 WorkNest spaces created with schedules!');
+    }
+
+    /**
+     * Copy a bundled photo (Unsplash licence) to the public disk.
+     */
+    private function publishSpaceImage(string $path): void
+    {
+        if (! Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->put($path, file_get_contents(database_path("seeders/images/{$path}")));
+        }
     }
 }
