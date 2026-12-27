@@ -19,6 +19,12 @@
                     </div>
                 @endif
 
+                @if ($reservation->expires_at)
+                    <p class="mb-6 text-sm text-gray-600">
+                        Vos places sont gardées jusqu'au <strong>{{ $reservation->expires_at->isoFormat('D MMMM à HH:mm') }}</strong>.
+                    </p>
+                @endif
+
                 <form id="payment-form">
                     @csrf
                     

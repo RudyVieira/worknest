@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Reservation;
 use App\Models\Space;
-use App\Services\ReservationPayment;
+use App\Services\ReservationCancellation;
 use App\Services\SpaceAvailability;
-use App\Services\StripeGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -15,7 +14,6 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Number;
 use Illuminate\View\View;
 use Stripe\Exception\ApiErrorException;
-use Stripe\PaymentIntent;
 use Zap\Enums\ScheduleTypes;
 
 class SpaceController extends Controller
@@ -147,6 +145,7 @@ class SpaceController extends Controller
                 'start_datetime' => $start,
                 'end_datetime' => $end,
                 'status' => 'PENDING',
+                'expires_at' => now()->addMinutes(config('booking.payment_delay'))->min($start),
                 'total_price' => $totalPrice,
             ]);
         });
@@ -156,7 +155,7 @@ class SpaceController extends Controller
         }
 
         return redirect()->route('payment.show', $reservation)
-            ->with('success', 'Réservation créée ! Procédez au paiement pour confirmer.');
+            ->with('success', "Réservation créée ! Payez avant {$reservation->expires_at->format('H:i')} pour la confirmer.");
     }
 
     /**
@@ -191,7 +190,7 @@ class SpaceController extends Controller
     /**
      * Cancel a reservation.
      */
-    public function cancelReservation(Reservation $reservation, StripeGateway $stripe, ReservationPayment $payment): RedirectResponse
+    public function cancelReservation(Reservation $reservation, ReservationCancellation $cancellation): RedirectResponse
     {
         abort_unless($reservation->user_id === auth()->id(), 403, 'Non autorisé');
 
@@ -203,29 +202,19 @@ class SpaceController extends Controller
             return back()->with('error', 'Cette réservation a déjà commencé : elle ne peut plus être annulée.');
         }
 
-        // Close the pending payment first, so that a cancelled reservation can no longer be paid
-        if ($reservation->status === 'PENDING' && $reservation->stripe_payment_intent_id && $stripe->isConfigured()) {
-            try {
-                $intent = $stripe->retrieveIntent($reservation->stripe_payment_intent_id);
+        try {
+            $cancelled = $cancellation->cancel($reservation);
+        } catch (ApiErrorException $e) {
+            report($e);
 
-                if ($intent->status === PaymentIntent::STATUS_SUCCEEDED) {
-                    $payment->confirm($reservation, $intent);
-
-                    return back()->with('error', 'Le paiement de cette réservation vient d\'aboutir. Elle est maintenant confirmée.');
-                }
-
-                if ($intent->status !== PaymentIntent::STATUS_CANCELED) {
-                    $stripe->cancelIntent($intent->id);
-                }
-            } catch (ApiErrorException $e) {
-                report($e);
-
-                return back()->with('error', 'La réservation n\'a pas pu être annulée. Veuillez réessayer plus tard.');
-            }
+            return back()->with('error', 'La réservation n\'a pas pu être annulée. Veuillez réessayer plus tard.');
         }
 
-        $reservation->update(['status' => 'CANCELLED']);
-        $reservation->zapAppointment?->update(['is_available' => true]);
+        if (! $cancelled) {
+            return back()->with('error', $reservation->refresh()->status === 'PAID'
+                ? 'Le paiement de cette réservation vient d\'aboutir. Elle est maintenant confirmée.'
+                : 'L\'état de cette réservation vient de changer. Vérifiez-le avant de réessayer.');
+        }
 
         return back()->with('success', 'Réservation annulée avec succès.');
     }

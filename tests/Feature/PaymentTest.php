@@ -100,6 +100,50 @@ class PaymentTest extends TestCase
         $this->assertSame('CANCELLED', $this->reservation->refresh()->status);
     }
 
+    public function test_unpaid_reservations_are_cancelled_after_the_delay(): void
+    {
+        $waiting = Reservation::factory()->pending()->create(['expires_at' => now()->addMinute()]);
+        $paid = Reservation::factory()->paid()->create();
+        $this->reservation->update(['expires_at' => now()]);
+
+        $this->mock(StripeGateway::class, function (MockInterface $mock): void {
+            $mock->allows('isConfigured')->andReturnTrue();
+            $mock->allows('retrieveIntent')->andReturn($this->intent(['status' => 'requires_payment_method']));
+            $mock->expects('cancelIntent')->once()->with('pi_1');
+        });
+
+        $this->artisan('reservations:expire')->assertSuccessful();
+
+        $this->assertSame('CANCELLED', $this->reservation->refresh()->status);
+        $this->assertSame('PENDING', $waiting->refresh()->status);
+        $this->assertSame('PAID', $paid->refresh()->status);
+    }
+
+    public function test_a_payment_found_at_the_deadline_is_kept(): void
+    {
+        $this->reservation->update(['expires_at' => now()]);
+        $this->fakeIntent();
+
+        $this->artisan('reservations:expire')->assertSuccessful();
+
+        $this->assertSame('PAID', $this->reservation->refresh()->status);
+    }
+
+    public function test_a_late_payment_is_refused_when_the_places_are_taken(): void
+    {
+        $this->reservation->update(['expires_at' => now()]);
+        Reservation::factory()->paid()->create([
+            'space_id' => $this->reservation->space_id,
+            'start_datetime' => $this->reservation->start_datetime,
+            'number_of_people' => $this->reservation->space->capacity,
+        ]);
+
+        $this->sendWebhook($this->intent())->assertOk();
+
+        $this->assertSame('CANCELLED', $this->reservation->refresh()->status);
+        $this->assertDatabaseCount('invoices', 0);
+    }
+
     public function test_payment_page_explains_when_stripe_is_not_configured(): void
     {
         config(['services.stripe.secret' => '']);

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Bookings\Tables;
 
+use App\Models\Reservation;
 use App\Models\User;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -42,6 +43,7 @@ class BookingsTable
                 TextColumn::make('status')
                     ->label('Statut')
                     ->badge()
+                    ->state(fn (Reservation $record): string => $record->isExpired() ? 'EXPIRED' : $record->status)
                     ->color(fn (string $state): string => match ($state) {
                         'PENDING' => 'warning',
                         'CANCELLED' => 'danger',
@@ -50,6 +52,7 @@ class BookingsTable
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'PENDING' => 'En attente',
+                        'EXPIRED' => 'Non payée à temps',
                         'CANCELLED' => 'Annulé',
                         'PAID' => 'Payé',
                         default => $state,

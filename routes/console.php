@@ -27,4 +27,6 @@ Artisan::command('demo:prune', function (DemoSandbox $demo): int {
 if (config('demo.enabled')) {
     Schedule::command('demo:prune')->everyTenMinutes();
     Schedule::command('demo:refresh')->dailyAt('04:00');
+} else {
+    Schedule::command('reservations:expire')->everyMinute()->withoutOverlapping(10);
 }

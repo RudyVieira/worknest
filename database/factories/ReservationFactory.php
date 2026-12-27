@@ -40,6 +40,8 @@ class ReservationFactory extends Factory
                     ? ['PAID', 'PAID', 'PAID', 'CANCELLED']
                     : ['PAID', 'PAID', 'PENDING', 'CANCELLED']
             ),
+            // Sample reservations stay payable until they start
+            'expires_at' => fn (array $attributes) => $attributes['status'] === 'PENDING' ? $attributes['start_datetime'] : null,
             'total_price' => fn (array $attributes) => round(
                 Space::findOrFail($attributes['space_id'])->price_per_hour
                     * Carbon::parse($attributes['start_datetime'])->diffInHours($attributes['end_datetime'])

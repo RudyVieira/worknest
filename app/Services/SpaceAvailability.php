@@ -64,7 +64,7 @@ class SpaceAvailability
     public function remainingCapacity(Space $space, CarbonInterface $start, CarbonInterface $end): int
     {
         $booked = Reservation::where('space_id', $space->id)
-            ->where('status', '!=', 'CANCELLED')
+            ->holdingPlaces()
             ->where('start_datetime', '<', $end)
             ->where('end_datetime', '>', $start)
             ->sum('number_of_people');
