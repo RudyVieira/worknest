@@ -56,11 +56,14 @@ class ReservationFactory extends Factory
     }
 
     /**
-     * Indicate that the reservation is pending.
+     * Indicate that the reservation is waiting for its payment, which must happen before it starts.
      */
     public function pending(): static
     {
-        return $this->state(['status' => 'PENDING']);
+        return $this->state([
+            'status' => 'PENDING',
+            'start_datetime' => Carbon::today()->addDays(fake()->numberBetween(1, 30))->nextWeekday()->setTime(10, 0),
+        ]);
     }
 
     /**

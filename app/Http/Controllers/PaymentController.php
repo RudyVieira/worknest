@@ -35,6 +35,10 @@ class PaymentController extends Controller
             return $this->toReservation($reservation, 'error', 'Cette réservation a déjà été traitée.');
         }
 
+        if ($reservation->hasStarted()) {
+            return $this->toReservation($reservation, 'error', 'Ce créneau est passé : la réservation ne peut plus être payée.');
+        }
+
         if (! $this->stripe->isConfigured()) {
             return $this->toReservation($reservation, 'error', 'Le paiement est momentanément indisponible.');
         }

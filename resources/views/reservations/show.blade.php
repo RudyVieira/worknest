@@ -152,14 +152,14 @@
 
             <!-- Actions -->
             <div class="flex gap-4">
-                @if($reservation->status === 'PENDING')
+                @if($reservation->status === 'PENDING' && ! $reservation->hasStarted())
                     <a href="{{ route('payment.show', $reservation) }}" 
                         class="flex-1 bg-green-600 text-white py-3 px-6 rounded-md hover:bg-green-700 font-semibold text-center">
                         Procéder au paiement
                     </a>
                 @endif
                 
-                @if($reservation->status !== 'CANCELLED')
+                @if($reservation->status !== 'CANCELLED' && ! $reservation->hasStarted())
                     <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="{{ $reservation->status === 'PENDING' ? 'flex-1' : 'w-full' }}">
                         @csrf
                         <button type="submit" 

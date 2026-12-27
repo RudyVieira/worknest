@@ -66,6 +66,19 @@ class BookingTest extends TestCase
         $this->book(['number_of_people' => 5])->assertSessionHas('success');
     }
 
+    public function test_past_reservations_can_no_longer_be_cancelled_or_paid(): void
+    {
+        $this->book();
+        $reservation = Reservation::sole();
+        $this->travelTo('2026-03-03 09:00');
+
+        $this->post("/reservations/{$reservation->id}/cancel")->assertSessionHas('error');
+        $this->get("/payment/{$reservation->id}")->assertSessionHas('error');
+        $this->get('/my-reservations')->assertOk()->assertDontSee("/reservations/{$reservation->id}/cancel");
+
+        $this->assertSame('PENDING', $reservation->fresh()->status);
+    }
+
     public function test_only_real_and_future_slots_can_be_booked(): void
     {
         $this->book(['start_time' => '08:00', 'end_time' => '08:01'])->assertSessionHas('error');

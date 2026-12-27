@@ -73,7 +73,7 @@
                                         Détails
                                     </a>
                                     
-                                    @if($reservation->status !== 'CANCELLED')
+                                    @if($reservation->status !== 'CANCELLED' && ! $reservation->hasStarted())
                                         <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="inline-block">
                                             @csrf
                                             <button type="submit" 
