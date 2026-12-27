@@ -85,6 +85,18 @@ class DemoModeTest extends TestCase
         $this->post('/demo/login/inconnu')->assertNotFound();
     }
 
+    public function test_visitors_can_sign_up_without_receiving_an_email(): void
+    {
+        $this->enableDemo();
+
+        $this->post('/register', [
+            'firstname' => 'Nouveau', 'lastname' => 'Visiteur', 'email' => 'visiteur@example.com',
+            'password' => 'password', 'password_confirmation' => 'password',
+        ])->assertRedirect('/spaces');
+
+        $this->assertTrue(auth()->user()->hasVerifiedEmail());
+    }
+
     public function test_changes_are_only_visible_to_their_author(): void
     {
         $this->enableDemo();

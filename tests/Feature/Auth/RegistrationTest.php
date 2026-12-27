@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Auth;
 
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
@@ -18,6 +20,8 @@ class RegistrationTest extends TestCase
 
     public function test_new_users_can_register(): void
     {
+        Notification::fake();
+
         $response = $this->post('/register', [
             'firstname' => 'Test',
             'lastname' => 'User',
@@ -27,6 +31,7 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('spaces.index', absolute: false));
+        $response->assertRedirect(route('verification.notice', absolute: false));
+        Notification::assertSentToTimes(auth()->user(), VerifyEmail::class, 1);
     }
 }
