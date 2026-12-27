@@ -10,19 +10,19 @@
     </div>
 
     <!-- Search and Filter -->
-    <div class="bg-white p-6 rounded-lg shadow mb-8">
+    <div class="bg-white p-6 rounded-lg shadow-sm mb-8">
         <form method="GET" action="{{ route('spaces.index') }}" class="flex gap-4">
             <div class="flex-1">
                 <label for="search" class="block text-sm font-medium text-gray-700">Rechercher</label>
                 <input type="text" name="search" id="search" value="{{ request('search') }}" 
                     placeholder="Nom ou description..." 
-                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500">
             </div>
             <div class="w-48">
                 <label for="capacity" class="block text-sm font-medium text-gray-700">Capacité minimum</label>
                 <input type="number" name="capacity" id="capacity" value="{{ request('capacity') }}" 
                     min="1" placeholder="Ex: 10"
-                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    class="mt-1 block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500">
             </div>
             <div class="flex items-end">
                 <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700">
@@ -34,7 +34,7 @@
 
     <!-- Map Section -->
     @if($allSpaces->count() > 0)
-        <div class="bg-white p-4 rounded-lg shadow mb-8">
+        <div class="bg-white p-4 rounded-lg shadow-sm mb-8">
             <h2 class="text-xl font-semibold text-gray-900 mb-4">Carte des espaces</h2>
             <div id="map" style="height: 500px; width: 100%;"></div>
         </div>
@@ -50,7 +50,7 @@
                             <img src="{{ Storage::url($space->image) }}" alt="{{ $space->name }}" class="w-full h-full object-cover">
                         </div>
                     @else
-                        <div class="h-48 bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
+                        <div class="h-48 bg-linear-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
                             <svg class="h-24 w-24 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
                             </svg>
@@ -74,12 +74,12 @@
                                 <p class="text-xs text-gray-500 mb-1">Équipements:</p>
                                 <div class="flex flex-wrap gap-1">
                                     @foreach($space->equipmentTypes->take(3) as $equipment)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-gray-100 text-gray-800">
                                             {{ $equipment->name }}
                                         </span>
                                     @endforeach
                                     @if($space->equipmentTypes->count() > 3)
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-gray-100 text-gray-800">
                                             +{{ $space->equipmentTypes->count() - 3 }}
                                         </span>
                                     @endif
@@ -101,7 +101,7 @@
             {{ $spaces->links() }}
         </div>
     @else
-        <div class="bg-white rounded-lg shadow p-12 text-center">
+        <div class="bg-white rounded-lg shadow-sm p-12 text-center">
             <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path>
             </svg>
