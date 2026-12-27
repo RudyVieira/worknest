@@ -24,6 +24,10 @@ class AddSecurityHeaders
             'X-Frame-Options' => 'DENY',
         ]);
 
+        if (config('demo.enabled')) {
+            $response->headers->set('X-Robots-Tag', 'noindex'); // a fictitious business
+        }
+
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
         }

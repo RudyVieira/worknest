@@ -12,6 +12,13 @@
             <div class="bg-white rounded-lg shadow-lg p-8">
                 <h2 class="text-xl font-bold text-gray-900 mb-6">Informations de paiement</h2>
 
+                @if (config('demo.enabled'))
+                    <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                        <p class="font-semibold">Paiement de démonstration, aucun débit n'est possible.</p>
+                        <p class="mt-1">N'utilisez pas votre vraie carte. Saisissez <span class="font-mono font-semibold whitespace-nowrap">4242 4242 4242 4242</span>, une date future et un code à 3 chiffres au choix.</p>
+                    </div>
+                @endif
+
                 <form id="payment-form">
                     @csrf
                     
@@ -40,7 +47,7 @@
                     <!-- Submit Button -->
                     <button type="submit" id="submit-button"
                         class="w-full bg-indigo-600 text-white py-3 px-6 rounded-md hover:bg-indigo-700 font-semibold transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed">
-                        <span id="button-text">Payer {{ number_format($reservation->total_price, 2) }}€</span>
+                        <span id="button-text">Payer {{ number_format($reservation->total_price, 2, ',', ' ') }} €</span>
                         <span id="spinner" class="hidden">
                             <svg class="animate-spin h-5 w-5 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -115,14 +122,14 @@
                     <div class="pt-4 border-t border-gray-200">
                         <div class="flex justify-between items-center">
                             <p class="text-sm text-gray-500">Tarif horaire</p>
-                            <p class="font-semibold text-gray-900">{{ number_format($reservation->space->price_per_hour, 2) }}€</p>
+                            <p class="font-semibold text-gray-900">{{ number_format($reservation->space->price_per_hour, 2, ',', ' ') }} €</p>
                         </div>
                     </div>
 
                     <div class="pt-4 border-t-2 border-gray-900">
                         <div class="flex justify-between items-center">
                             <p class="text-lg font-bold text-gray-900">Total à payer</p>
-                            <p class="text-2xl font-bold text-indigo-600">{{ number_format($reservation->total_price, 2) }}€</p>
+                            <p class="text-2xl font-bold text-indigo-600">{{ number_format($reservation->total_price, 2, ',', ' ') }} €</p>
                         </div>
                     </div>
                 </div>
