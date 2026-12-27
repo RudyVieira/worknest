@@ -39,6 +39,18 @@ Le mot de passe est `password` pour les trois comptes.
 | Propriétaire | `owner@worknest.com` | Site et back-office de ses espaces (`/admin`) |
 | Client | `test@example.com` | Site et réservations |
 
+### Inscription et données personnelles
+
+Un nouveau client doit confirmer son adresse e-mail avant de réserver. Les e-mails ne partent pas en développement : ils sont écrits dans `storage/logs/laravel.log`. Pour retrouver le dernier lien de confirmation :
+
+```bash
+docker compose exec app sh -c "grep -o 'http[^ ]*/verify-email/[^] ]*' storage/logs/laravel.log | grep -v amp | tail -1"
+```
+
+Pour envoyer de vrais e-mails, renseignez les variables `MAIL_*` dans `.env`.
+
+Un client peut supprimer son compte depuis son profil, et un administrateur peut effacer les données d'un utilisateur qui le demande. Le nom et l'adresse e-mail sont effacés. Les réservations passées restent, sans nom, et les factures gardent le leur, comme la loi l'exige.
+
 ### Paiement Stripe
 
 Sans clés, tout fonctionne sauf la page de paiement. Pour l'activer, renseignez dans `.env` vos clés de **test**, disponibles dans le [tableau de bord Stripe](https://dashboard.stripe.com/test/apikeys) :

@@ -5,7 +5,7 @@
         </h2>
 
         <p class="mt-1 text-sm text-gray-600">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
+            Votre nom et votre adresse e-mail seront effacés définitivement. Vos réservations passées resteront, sans votre nom. Vos factures sont conservées telles quelles pendant 10 ans, comme la loi l'exige : téléchargez celles dont vous avez besoin.
         </p>
     </header>
 
@@ -24,7 +24,7 @@
             </h2>
 
             <p class="mt-1 text-sm text-gray-600">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+                Cette action est définitive. Saisissez votre mot de passe pour confirmer.
             </p>
 
             <div class="mt-6">

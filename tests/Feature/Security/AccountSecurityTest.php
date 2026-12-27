@@ -47,19 +47,6 @@ class AccountSecurityTest extends TestCase
         $this->assertSame($known, session('status'));
     }
 
-    public function test_account_with_reservations_is_kept_with_an_explanation(): void
-    {
-        $user = User::factory()->create();
-        Reservation::factory()->create(['user_id' => $user->id]);
-
-        $this->actingAs($user)->from('/profile')->delete('/profile', ['password' => 'password'])
-            ->assertRedirect('/profile')
-            ->assertSessionHasErrorsIn('userDeletion', 'password');
-
-        $this->assertModelExists($user);
-        $this->assertAuthenticated();
-    }
-
     public function test_users_cannot_see_pay_or_cancel_the_reservation_of_someone_else(): void
     {
         $reservation = Reservation::factory()->pending()->create();

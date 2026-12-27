@@ -35,7 +35,7 @@ class UserPolicy
      */
     public function update(User $user, User $model): bool
     {
-        return $user->can('edit_users');
+        return $user->can('edit_users') && ! $model->isAnonymized();
     }
 
     /**
@@ -49,6 +49,15 @@ class UserPolicy
         }
 
         return $user->can('delete_users') && $model->canBeDeleted();
+    }
+
+    /**
+     * Determine whether the user can close the account and erase its personal data.
+     * Admins close their own account from their profile.
+     */
+    public function close(User $user, User $model): bool
+    {
+        return $user->can('delete_users') && $user->id !== $model->id && ! $model->isAnonymized();
     }
 
     /**
