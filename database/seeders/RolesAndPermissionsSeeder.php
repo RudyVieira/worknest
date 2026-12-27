@@ -101,10 +101,7 @@ class RolesAndPermissionsSeeder extends Seeder
         // Create Space Owner role
         $ownerRole = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
         $ownerRole->syncPermissions([
-            'view_equipment_types',
-            'create_equipment_types',
-            'edit_equipment_types',
-            'delete_equipment_types',
+            'view_equipment_types', // shared by every space: only admins change them
             'manage_space_equipment',
             'view_schedules',
             'create_schedules',

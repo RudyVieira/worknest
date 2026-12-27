@@ -3,13 +3,16 @@
 namespace Tests\Feature\Security;
 
 use App\Filament\Resources\Bookings\Pages\ListBookings;
+use App\Filament\Resources\EquipmentTypes\Pages\ListEquipmentTypes;
 use App\Filament\Resources\Invoices\Pages\ListInvoices;
 use App\Filament\Resources\Spaces\Pages\EditSpace;
 use App\Filament\Resources\Spaces\Pages\ListSpaces;
+use App\Models\EquipmentType;
 use App\Models\Invoice;
 use App\Models\Reservation;
 use App\Models\Space;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesUsersWithRoles;
@@ -96,5 +99,22 @@ class OwnerIsolationTest extends TestCase
             ->searchTable('Martin')
             ->assertCanSeeTableRecords([$reservation])
             ->assertCanNotSeeTableRecords([$other]);
+    }
+
+    public function test_owner_can_use_shared_equipment_types_but_not_change_them(): void
+    {
+        $type = EquipmentType::factory()->create(['name' => 'Écran 4K']);
+
+        $this->get('/admin/equipment-types')->assertOk()->assertSee('Écran 4K');
+        $this->get('/admin/equipment-types/create')->assertForbidden();
+        $this->get("/admin/equipment-types/{$type->id}/edit")->assertForbidden();
+        Livewire::test(ListEquipmentTypes::class)->assertActionHidden(TestAction::make('delete')->table()->bulk());
+
+        // They still choose the equipment of their own spaces
+        Livewire::test(EditSpace::class, ['record' => $this->ownSpace->id])
+            ->fillForm(['space_equipment' => [['equipment_type_id' => $type->id, 'quantity' => 3]]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame(3, $this->ownSpace->equipmentTypes()->sole()->pivot->quantity);
     }
 }
