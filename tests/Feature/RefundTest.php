@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Widgets\StatsOverview;
 use App\Models\Reservation;
+use App\Services\InvoiceIssuer;
 use App\Services\StripeGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -40,6 +41,7 @@ class RefundTest extends TestCase
     public function test_cancelling_24_hours_before_refunds_the_whole_price(): void
     {
         $this->fakeRefund();
+        app(InvoiceIssuer::class)->invoice($this->reservation);
 
         $this->get("/reservations/{$this->reservation->id}")->assertSee('Annulation gratuite')->assertSee('intégralement remboursée');
         $this->cancel()->assertSessionHas('success');
@@ -49,6 +51,7 @@ class RefundTest extends TestCase
         $this->assertSame('re_1', $this->reservation->stripe_refund_id);
         $this->assertSame('80.00', $this->reservation->refunded_amount);
         $this->assertNotNull($this->reservation->cancelled_at);
+        $this->assertSame('-80.00', $this->reservation->creditNote->amount);
         $this->get("/reservations/{$this->reservation->id}")->assertSee('Remboursée');
 
         $this->cancel()->assertSessionHas('error'); // the mock accepts a single refund

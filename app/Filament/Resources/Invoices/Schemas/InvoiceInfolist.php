@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Invoices\Schemas;
 
+use App\Models\Invoice;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 
@@ -11,13 +12,19 @@ class InvoiceInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('user.name')
+                TextEntry::make('number')
+                    ->label(fn (Invoice $record): string => $record->label().' n°'),
+                TextEntry::make('details.customer.name')
                     ->label('Client'),
                 TextEntry::make('reservation_id')
                     ->label('Réservation n°')
                     ->placeholder('-'),
                 TextEntry::make('amount')
-                    ->label('Montant')
+                    ->label('Montant TTC')
+                    ->money('EUR'),
+                TextEntry::make('vat')
+                    ->label('Dont TVA')
+                    ->state(fn (Invoice $record): float => $record->vatAmount())
                     ->money('EUR'),
                 TextEntry::make('created_at')
                     ->label('Créé le')

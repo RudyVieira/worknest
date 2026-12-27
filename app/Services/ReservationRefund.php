@@ -15,10 +15,11 @@ class ReservationRefund
     public function __construct(
         private readonly StripeGateway $stripe,
         private readonly DemoSandbox $demo,
+        private readonly InvoiceIssuer $invoices,
     ) {}
 
     /**
-     * Refund the whole payment. The caller must hold a lock on the reservation.
+     * Refund the whole payment and cancel its invoice with a credit note. The caller must hold a lock on the reservation.
      *
      * @throws ApiErrorException
      * @throws RefundUnavailable
@@ -32,6 +33,8 @@ class ReservationRefund
             'refund_status' => $status,
             'refunded_amount' => $reservation->total_price,
         ]);
+
+        $this->invoices->creditNote($reservation);
     }
 
     /**

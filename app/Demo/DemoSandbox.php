@@ -44,6 +44,14 @@ class DemoSandbox
             'mail.default' => 'array',
             'queue.default' => 'sync', // a worker would not know the visitor's database
             'permission.cache.store' => 'array', // never shared between visitors
+            'invoicing.seller' => [
+                'name' => 'WorkNest Démo',
+                'legal' => 'Société fictive',
+                'address' => '1 rue de l\'Exemple, 75000 Paris',
+                'siret' => '000 000 000 00000',
+                'vat_number' => 'FR00 000000000',
+                'email' => 'facturation@example.com',
+            ],
         ]);
 
         // These drivers would store sessions and cache in the visitors' databases

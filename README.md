@@ -66,6 +66,14 @@ Le remboursement part automatiquement vers la carte du client. Un paiement qui a
 
 Les réservations payées d'exemple n'ont pas de vrai paiement Stripe : hors de la démo, qui simule leur remboursement, elles ne peuvent pas être annulées.
 
+### Factures
+
+Chaque paiement crée une facture PDF, et chaque remboursement un avoir. Le client les télécharge depuis sa réservation, l'administrateur et le propriétaire depuis le back-office. Les documents sont numérotés sans trou, par année (`F-2026-000001`, `A-2026-000001`).
+
+Renseignez le vendeur dans `.env` avec les variables `INVOICE_SELLER_*` (nom, forme juridique, adresse, SIRET, n° de TVA, e-mail). Les prix affichés comprennent la TVA au taux `INVOICE_VAT_RATE` (20 par défaut, 0 en franchise de TVA). Une facture déjà émise ne change plus, même si ces réglages, l'espace ou le client sont modifiés.
+
+L'application ne demande pas l'adresse postale du client. Avant un usage commercial réel, faites valider les mentions des factures par un comptable.
+
 ## Démo en ligne
 
 Avec `DEMO_MODE=true`, l'application devient une démo publique où tout est accessible, sans risque :

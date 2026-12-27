@@ -38,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
 
         // The address is part of the key: all demo visitors share the same user identifiers
         RateLimiter::for('booking', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id.'|'.$request->ip()));
+        RateLimiter::for('invoices', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id.'|'.$request->ip()));
 
         Password::defaults(fn () => $this->app->isProduction()
             ? Password::min(10)->letters()->numbers()->uncompromised()
