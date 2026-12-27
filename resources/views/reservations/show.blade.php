@@ -103,7 +103,7 @@
                         <div>
                             <dt class="text-sm font-medium text-gray-500 mb-1">Montant total</dt>
                             <dd class="text-2xl font-bold text-indigo-600">
-                                {{ number_format($reservation->total_price, 2) }}€
+                                {{ number_format($reservation->total_price, 2, ',', ' ') }} €
                             </dd>
                         </div>
                         @if($reservation->paid_at)
@@ -134,7 +134,7 @@
                         <div class="flex justify-between items-center">
                             <div>
                                 <p class="text-sm text-gray-500">Facture #{{ $reservation->invoice->id }}</p>
-                                <p class="text-lg font-semibold text-gray-900">{{ number_format($reservation->invoice->amount, 2) }}€</p>
+                                <p class="text-lg font-semibold text-gray-900">{{ number_format($reservation->invoice->amount, 2, ',', ' ') }} €</p>
                                 <p class="text-sm text-gray-500">Créée le {{ $reservation->invoice->created_at->isoFormat('DD MMMM YYYY') }}</p>
                             </div>
                             @if($reservation->invoice->invoice_pdf_url)
@@ -152,14 +152,14 @@
 
             <!-- Actions -->
             <div class="flex gap-4">
-                @if($reservation->status === 'PENDING')
+                @if($reservation->status === 'PENDING' && ! $reservation->hasStarted())
                     <a href="{{ route('payment.show', $reservation) }}" 
                         class="flex-1 bg-green-600 text-white py-3 px-6 rounded-md hover:bg-green-700 font-semibold text-center">
                         Procéder au paiement
                     </a>
                 @endif
                 
-                @if($reservation->status !== 'CANCELLED')
+                @if($reservation->status !== 'CANCELLED' && ! $reservation->hasStarted())
                     <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="{{ $reservation->status === 'PENDING' ? 'flex-1' : 'w-full' }}">
                         @csrf
                         <button type="submit" 

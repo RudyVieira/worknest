@@ -41,8 +41,7 @@ class SpaceInfolist
                             ->numeric(),
                         TextEntry::make('price_per_hour')
                             ->label('Prix par heure')
-                            ->money('EUR')
-                            ->numeric(),
+                            ->money('EUR'),
                         TextEntry::make('owner.name')
                             ->label('Propriétaire'),
                         TextEntry::make('status')

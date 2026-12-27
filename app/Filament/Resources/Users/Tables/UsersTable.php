@@ -16,23 +16,39 @@ class UsersTable
         return $table
             ->columns([
                 TextColumn::make('firstname')
+                    ->label('Prénom')
                     ->searchable(),
                 TextColumn::make('lastname')
+                    ->label('Nom')
                     ->searchable(),
                 TextColumn::make('email')
-                    ->label('Email address')
+                    ->label('E-mail')
                     ->searchable(),
                 TextColumn::make('email_verified_at')
-                    ->dateTime()
+                    ->label('E-mail vérifié le')
+                    ->dateTime('d/m/Y H:i')
                     ->sortable(),
                 TextColumn::make('status')
-                    ->badge(),
+                    ->label('Statut')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'ACTIVE' => 'Actif',
+                        'SUSPENDED' => 'Suspendu',
+                        default => $state,
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'ACTIVE' => 'success',
+                        'SUSPENDED' => 'danger',
+                        default => 'gray',
+                    }),
                 TextColumn::make('created_at')
-                    ->dateTime()
+                    ->label('Créé le')
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->label('Modifié le')
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

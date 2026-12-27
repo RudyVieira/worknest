@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DemoController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SpaceController;
@@ -20,7 +21,7 @@ Route::middleware('auth')->group(function () {
 
     // Booking routes
     Route::post('/spaces/{space}/book', [SpaceController::class, 'book'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:booking')
         ->name('spaces.book');
 
     // Payment routes
@@ -33,6 +34,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/reservations/{reservation}', [SpaceController::class, 'showReservation'])->name('reservations.show');
     Route::post('/reservations/{reservation}/cancel', [SpaceController::class, 'cancelReservation'])->name('reservations.cancel');
 });
+
+// Demo mode only (404 otherwise)
+Route::post('/demo/login/{account}', [DemoController::class, 'login'])->name('demo.login');
+Route::post('/demo/reset', [DemoController::class, 'reset'])->name('demo.reset');
 
 // Stripe webhook (authenticated by its signature)
 Route::post('/webhook/stripe', [PaymentController::class, 'webhook'])->name('webhook.stripe');

@@ -199,6 +199,10 @@ class SpaceController extends Controller
             return back()->with('error', 'Cette réservation est déjà annulée.');
         }
 
+        if ($reservation->hasStarted()) {
+            return back()->with('error', 'Cette réservation a déjà commencé : elle ne peut plus être annulée.');
+        }
+
         // Close the pending payment first, so that a cancelled reservation can no longer be paid
         if ($reservation->status === 'PENDING' && $reservation->stripe_payment_intent_id && $stripe->isConfigured()) {
             try {

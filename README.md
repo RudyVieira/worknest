@@ -49,6 +49,61 @@ STRIPE_SECRET=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
+## Démo en ligne
+
+Avec `DEMO_MODE=true`, l'application devient une démo publique où tout est accessible, sans risque :
+
+- **Un bandeau connecte en un clic** comme client, propriétaire ou administrateur.
+- **Chaque visiteur a ses propres données.** Sa première action crée une copie temporaire d'une base SQLite d'exemple. Lui seul voit ses modifications, et la copie est effacée après deux heures sans activité.
+- **Aucune donnée réelle n'est utilisée.** La base configurée dans `DB_CONNECTION` n'est jamais ouverte.
+- **Aucun débit n'est possible.** Seules les clés Stripe de test sont acceptées, les autres sont ignorées.
+- **Ni e-mail ni fichier.** Les e-mails ne partent pas et l'envoi de fichiers est bloqué.
+
+### Installer la démo sur un serveur
+
+Prérequis : Docker avec Compose v2, et un nom de domaine qui pointe vers le serveur. Prévoyez 2 Go de mémoire pour construire les images.
+
+```bash
+git clone https://github.com/RudyVieira/worknest.git
+cd worknest
+cp .env.demo.example .env.demo
+
+# Générer une clé, à coller dans APP_KEY
+echo "base64:$(openssl rand -base64 32)"
+
+# Renseigner APP_URL, APP_KEY et les clés Stripe de test
+nano .env.demo
+
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+La démo écoute sur `127.0.0.1:8080` (modifiable avec la variable d'environnement `DEMO_PORT`). Elle n'est pas visible d'Internet tant qu'un serveur HTTPS ne la relaie pas. Avec [Caddy](https://caddyserver.com/), qui obtient le certificat tout seul, trois lignes suffisent dans `/etc/caddy/Caddyfile` :
+
+```caddyfile
+worknest.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+HTTPS est obligatoire : sans lui, les navigateurs refusent les cookies et la connexion échoue.
+
+### Webhook Stripe
+
+Dans le [tableau de bord Stripe](https://dashboard.stripe.com/test/webhooks), en mode test, ajoutez un point de terminaison `https://votre-domaine/webhook/stripe` pour l'événement `payment_intent.succeeded`. Copiez son secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET`.
+
+### Mettre à jour la démo
+
+```bash
+git pull
+docker compose -f docker-compose.demo.yml up -d --build
+```
+
+Les démos en cours sont alors effacées. La base d'exemple est aussi reconstruite chaque nuit à 4 h, pour que ses dates restent actuelles.
+
+### Essayer la démo en développement
+
+Ajoutez `DEMO_MODE=true` dans `.env`, puis lancez `docker compose exec app php artisan demo:refresh`. Votre base MySQL n'est pas modifiée. Retirez la ligne pour revenir au fonctionnement normal.
+
 ## Services
 
 | Service | Rôle | Adresse locale |

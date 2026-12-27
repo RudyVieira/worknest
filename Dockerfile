@@ -63,3 +63,38 @@ COPY --chown=www:www composer.json composer.lock ./
 RUN composer install --no-interaction --no-scripts --no-autoloader
 COPY --chown=www:www . .
 RUN composer dump-autoload --optimize --no-scripts
+
+# ---------------------------------------------------------------------------
+# Production : tout est dans l'image, rien n'est monté depuis la machine hôte.
+# ---------------------------------------------------------------------------
+FROM node:26-alpine AS assets
+
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY vite.config.js ./
+COPY resources ./resources
+RUN npm run build
+
+FROM base AS prod
+
+COPY docker/php/prod.ini /etc/php85/conf.d/zz-worknest.ini
+COPY --chown=www:www composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
+COPY --chown=www:www . .
+COPY --from=assets --chown=www:www /app/public/build ./public/build
+RUN composer dump-autoload --no-dev --optimize --no-scripts \
+    && mkdir -p storage/app/demo storage/app/public storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && cp -r database/seeders/images/spaces storage/app/public/ \
+    && php artisan package:discover \
+    && php artisan filament:assets \
+    && php artisan storage:link
+
+ENTRYPOINT ["sh", "docker/demo/entrypoint.sh"]
+CMD ["php-fpm"]
+
+FROM nginx:1.30-alpine AS web
+
+COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=prod /var/www/html/public /var/www/html/public
+COPY --from=prod /var/www/html/storage/app/public /var/www/html/storage/app/public

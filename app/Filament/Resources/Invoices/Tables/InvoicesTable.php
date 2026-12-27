@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Invoices\Tables;
 
+use App\Models\Invoice;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -12,19 +13,24 @@ class InvoicesTable
     {
         return $table
             ->columns([
-                TextColumn::make('user.id')
-                    ->searchable(),
-                TextColumn::make('reservation.id')
+                TextColumn::make('id')
+                    ->label('N°')
+                    ->sortable(),
+                TextColumn::make('user.name')
+                    ->label('Client')
+                    ->searchable(['firstname', 'lastname']),
+                TextColumn::make('reservation.space.name')
+                    ->label('Espace')
+                    ->description(fn (Invoice $record): string => "Réservation n° {$record->reservation_id}")
                     ->searchable(),
                 TextColumn::make('amount')
-                    ->numeric()
+                    ->label('Montant')
+                    ->money('EUR')
                     ->sortable(),
-                TextColumn::make('invoice_pdf_url')
-                    ->searchable(),
                 TextColumn::make('created_at')
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->label('Créé le')
+                    ->dateTime('d/m/Y H:i')
+                    ->sortable(),
             ])
             ->filters([
                 //

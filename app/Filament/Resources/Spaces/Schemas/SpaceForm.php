@@ -41,9 +41,12 @@ class SpaceForm
                             ->disk('public')
                             ->directory('spaces')
                             ->visibility('public')
+                            ->disabled(fn (): bool => (bool) config('demo.enabled'))
                             ->maxSize(5120)
                             ->columnSpanFull()
-                            ->helperText('Formats acceptés : JPG, PNG, WebP. Taille maximale : 5 Mo'),
+                            ->helperText(fn (): string => config('demo.enabled')
+                                ? 'L\'envoi d\'images est désactivé dans la démo.'
+                                : 'Formats acceptés : JPG, PNG, WebP. Taille maximale : 5 Mo'),
                         TextInput::make('address')
                             ->label('Adresse')
                             ->maxLength(255)
@@ -100,6 +103,7 @@ class SpaceForm
                 Section::make('Équipements')
                     ->schema([
                         Repeater::make('space_equipment')
+                            ->hiddenLabel()
                             ->schema([
                                 Select::make('equipment_type_id')
                                     ->label('Type d\'équipement')

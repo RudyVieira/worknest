@@ -10,6 +10,8 @@ class ListEquipmentTypes extends ListRecords
 {
     protected static string $resource = EquipmentTypeResource::class;
 
+    protected static ?string $title = 'Types d\'équipement';
+
     protected function getHeaderActions(): array
     {
         return [

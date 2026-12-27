@@ -67,6 +67,11 @@ class Reservation extends Model
         $query->whereRelation('space', 'owner_id', $user->id);
     }
 
+    public function hasStarted(): bool
+    {
+        return $this->start_datetime->isPast();
+    }
+
     /**
      * Price in cents, as expected by Stripe (rounded: 19.99 * 100 is 1998.99… in floating point).
      */

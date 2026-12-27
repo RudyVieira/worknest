@@ -11,7 +11,8 @@ class EquipmentTypeInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('name'),
+                TextEntry::make('name')
+                    ->label('Nom'),
             ]);
     }
 }

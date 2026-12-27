@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Demo\DemoSandbox;
 use App\Models\Reservation;
 use App\Services\ReservationPayment;
 use App\Services\StripeGateway;
@@ -32,6 +33,10 @@ class PaymentController extends Controller
 
         if ($reservation->status !== 'PENDING') {
             return $this->toReservation($reservation, 'error', 'Cette réservation a déjà été traitée.');
+        }
+
+        if ($reservation->hasStarted()) {
+            return $this->toReservation($reservation, 'error', 'Ce créneau est passé : la réservation ne peut plus être payée.');
         }
 
         if (! $this->stripe->isConfigured()) {
@@ -99,7 +104,7 @@ class PaymentController extends Controller
     /**
      * Handle Stripe webhook.
      */
-    public function webhook(Request $request): JsonResponse
+    public function webhook(Request $request, DemoSandbox $demo): JsonResponse
     {
         $secret = config('services.stripe.webhook.secret');
 
@@ -120,6 +125,11 @@ class PaymentController extends Controller
         if ($event->type === Event::PAYMENT_INTENT_SUCCEEDED) {
             /** @var PaymentIntent $intent */
             $intent = $event->data->object;
+            // In demo mode, the reservation is in the visitor's own database (which may have expired)
+            if ($demo->enabled() && ! $demo->open($intent->metadata['demo_sandbox'] ?? null)) {
+                return response()->json(['status' => 'ignored']);
+            }
+
             $reservation = Reservation::firstWhere('stripe_payment_intent_id', $intent->id);
 
             if ($reservation) {

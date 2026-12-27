@@ -1,0 +1,65 @@
+# Démo publique : docker compose -f docker-compose.demo.yml up -d --build
+# Ni MySQL ni Redis : chaque visiteur a sa copie temporaire d'une base SQLite.
+name: worknest-demo
+
+x-app: &app
+  image: worknest-demo-app
+  restart: unless-stopped
+  env_file: .env.demo
+  environment: &app-environment
+    # Non modifiables dans .env.demo : c'est ce qui fait de ce déploiement une démo
+    APP_ENV: production
+    APP_DEBUG: "false"
+    DEMO_MODE: "true"
+    SESSION_DRIVER: file
+    SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+    CACHE_STORE: file
+    LOG_CHANNEL: stderr
+    # Le port n'est ouvert que sur la machine : seul le reverse proxy s'y connecte
+    TRUSTED_PROXIES: "*"
+  volumes:
+    - demo_data:/var/www/html/storage/app/demo
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  app:
+    <<: *app
+    build:
+      context: .
+      target: prod
+    healthcheck:
+      test: ["CMD-SHELL", "test -f storage/app/demo/template.sqlite && nc -z 127.0.0.1 9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 300s
+
+  # Efface les copies expirées et reconstruit la base modèle chaque nuit
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+    depends_on:
+      app:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    image: worknest-demo-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8080}:80"
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  demo_data:
