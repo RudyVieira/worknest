@@ -1,5 +1,7 @@
 # WorkNest
 
+[![Tests](https://github.com/RudyVieira/worknest/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/RudyVieira/worknest/actions/workflows/tests.yml)
+
 Application de réservation d'espaces de coworking : catalogue avec carte, réservation par créneau et par nombre de personnes, paiement Stripe, factures, et back-office pour les administrateurs et les propriétaires d'espaces.
 
 **Technologies** : PHP 8.5, Laravel 13, Filament 5, Tailwind CSS 4, Alpine.js, Vite 8, MySQL 9.7 LTS, Redis 8, Docker.
@@ -168,6 +170,8 @@ docker compose down -v                                    # arrêter et EFFACER 
 Les ports ne sont accessibles que depuis votre machine.
 
 Les tests utilisent une base SQLite en mémoire et refusent de démarrer sur une autre base.
+
+GitHub Actions les lance à chaque envoi sur `main` et `dev` et à chaque *pull request*. Il vérifie aussi les migrations sur MySQL, les failles connues des dépendances et le démarrage de la démo avec ses images de production.
 
 ## Dépannage
 
