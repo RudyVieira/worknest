@@ -44,7 +44,7 @@ Le mot de passe est `password` pour les trois comptes.
 Un nouveau client doit confirmer son adresse e-mail avant de réserver. Les e-mails ne partent pas en développement : ils sont écrits dans `storage/logs/laravel.log`. Pour retrouver le dernier lien de confirmation :
 
 ```bash
-docker compose exec app sh -c "grep -o 'http[^ ]*/verify-email/[^] ]*' storage/logs/laravel.log | grep -v amp | tail -1"
+docker compose exec app sh -c "grep -o 'http[^] ]*/verify-email/[^] )]*' storage/logs/laravel.log | grep -v amp | tail -1"
 ```
 
 Pour envoyer de vrais e-mails, renseignez les variables `MAIL_*` dans `.env`.
