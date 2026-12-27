@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use Carbon\Carbon;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Zap\Enums\ScheduleTypes;
 use Zap\Models\SchedulePeriod;
@@ -52,8 +53,8 @@ class DatabaseSeeder extends Seeder
         $testUser = User::firstOrCreate(
             ['email' => 'test@example.com'],
             [
-                'firstname' => 'Test',
-                'lastname' => 'User',
+                'firstname' => 'Camille',
+                'lastname' => 'Martin',
                 'password' => bcrypt('password'),
                 'status' => 'ACTIVE',
             ]
@@ -122,14 +123,7 @@ class DatabaseSeeder extends Seeder
         $this->command->info('');
         $this->command->info('📅 Creating sample reservations...');
 
-        // Create reservations for test user and other users
-        $allUsers = User::all();
-        foreach ($allUsers->random(min(8, $allUsers->count())) as $user) {
-            Reservation::factory(rand(2, 5))->create([
-                'user_id' => $user->id,
-                'space_id' => $spaces->random()->id,
-            ]);
-        }
+        $this->seedReservations($spaces, $testUser, $users);
 
         // ========================================
         // INVOICES
@@ -144,6 +138,7 @@ class DatabaseSeeder extends Seeder
                 'user_id' => $reservation->user_id,
                 'reservation_id' => $reservation->id,
                 'amount' => $reservation->total_price,
+                'created_at' => $reservation->paid_at,
             ]);
         }
 
@@ -439,6 +434,9 @@ class DatabaseSeeder extends Seeder
         ];
         $timestamp = now();
 
+        // Demo: the database is rebuilt every day and copied for each visitor, so keep it small
+        $endDate = Carbon::today()->addDays(config('demo.enabled') ? 45 : 180);
+
         foreach ($spacesData as $spaceData) {
             $this->publishSpaceImage($spaceData['image']);
 
@@ -456,20 +454,17 @@ class DatabaseSeeder extends Seeder
                 'status' => 'AVAILABLE',
             ]);
 
-            // Create availability schedule for the next 6 months
             $schedule = $space->schedules()->create([
                 'name' => 'Horaires d\'ouverture',
                 'description' => 'Disponibilités régulières du lundi au vendredi',
                 'schedule_type' => ScheduleTypes::AVAILABILITY,
                 'start_date' => now()->toDateString(),
-                'end_date' => now()->addMonths(6)->toDateString(),
+                'end_date' => $endDate->toDateString(),
                 'is_active' => true,
             ]);
 
-            // Create periods for the next 180 days (Monday to Friday, 8h-20h)
-            $startDate = Carbon::today();
-            $endDate = Carbon::today()->addDays(180);
-            $currentDate = $startDate->copy();
+            // Create periods (Monday to Friday, 8h-20h)
+            $currentDate = Carbon::today();
 
             $periods = [];
 
@@ -502,6 +497,36 @@ class DatabaseSeeder extends Seeder
 
         $this->command->info('');
         $this->command->info('✓ All 25 WorkNest spaces created with schedules!');
+    }
+
+    /**
+     * Give the test client one reservation in each situation, and some history to the others.
+     *
+     * @param  Collection<int, Space>  $spaces
+     * @param  Collection<int, User>  $users
+     */
+    private function seedReservations(Collection $spaces, User $testUser, Collection $users): void
+    {
+        $examples = [
+            ['PAID', Carbon::today()->addWeekdays(4)->setTime(10, 0)],
+            ['PENDING', Carbon::today()->addWeekdays(8)->setTime(14, 0)],
+            ['PAID', Carbon::today()->subWeekdays(6)->setTime(8, 0)],
+            ['CANCELLED', Carbon::today()->subWeekdays(12)->setTime(16, 0)],
+            ['PAID', Carbon::today()->subWeekdays(20)->setTime(12, 0)],
+        ];
+
+        foreach ($examples as $index => [$status, $start]) {
+            Reservation::factory()->create([
+                'user_id' => $testUser->id,
+                'space_id' => $spaces[$index]->id,
+                'status' => $status,
+                'start_datetime' => $start,
+            ]);
+        }
+
+        foreach ($users as $user) {
+            Reservation::factory(rand(3, 6))->create(['user_id' => $user->id]);
+        }
     }
 
     /**

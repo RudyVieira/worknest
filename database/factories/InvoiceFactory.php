@@ -22,7 +22,7 @@ class InvoiceFactory extends Factory
             'user_id' => User::factory(),
             'reservation_id' => Reservation::factory(),
             'amount' => fake()->randomFloat(2, 10, 500),
-            'invoice_pdf_url' => fake()->boolean(70) ? 'invoices/' . fake()->uuid() . '.pdf' : null,
+            'invoice_pdf_url' => null,
         ];
     }
 
