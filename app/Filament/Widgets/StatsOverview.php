@@ -10,6 +10,9 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class StatsOverview extends BaseWidget
 {
+    // Refreshing every 5 seconds (the default) is not worth the load
+    protected ?string $pollingInterval = null;
+
     protected function getStats(): array
     {
         $user = auth()->user();

@@ -26,6 +26,8 @@ class EquipmentTypeResource extends Resource
 
     protected static ?string $navigationLabel = 'Équipements';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static ?string $modelLabel = 'type d\'équipement';
 
     protected static ?string $pluralModelLabel = 'types d\'équipement';

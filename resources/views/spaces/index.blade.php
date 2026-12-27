@@ -11,21 +11,21 @@
 
     <!-- Search and Filter -->
     <div class="bg-white p-6 rounded-lg shadow-sm mb-8">
-        <form method="GET" action="{{ route('spaces.index') }}" class="flex gap-4">
+        <form method="GET" action="{{ route('spaces.index') }}" class="flex flex-col gap-4 sm:flex-row">
             <div class="flex-1">
                 <label for="search" class="block text-sm font-medium text-gray-700">Rechercher</label>
                 <input type="text" name="search" id="search" value="{{ $search }}" 
                     placeholder="Nom ou description..." 
                     class="mt-1 block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500">
             </div>
-            <div class="w-48">
+            <div class="sm:w-48">
                 <label for="capacity" class="block text-sm font-medium text-gray-700">Capacité minimum</label>
                 <input type="number" name="capacity" id="capacity" value="{{ $capacity }}" 
                     min="1" placeholder="Ex: 10"
                     class="mt-1 block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500">
             </div>
             <div class="flex items-end">
-                <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700">
+                <button type="submit" class="w-full bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700">
                     Rechercher
                 </button>
             </div>

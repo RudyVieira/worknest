@@ -103,6 +103,7 @@ class SpaceForm
                 Section::make('Équipements')
                     ->schema([
                         Repeater::make('space_equipment')
+                            ->hiddenLabel()
                             ->schema([
                                 Select::make('equipment_type_id')
                                     ->label('Type d\'équipement')
