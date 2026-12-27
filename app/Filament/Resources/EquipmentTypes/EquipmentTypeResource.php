@@ -20,9 +20,15 @@ class EquipmentTypeResource extends Resource
 {
     protected static ?string $model = EquipmentType::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'Équipements';
+
+    protected static ?string $modelLabel = 'type d\'équipement';
+
+    protected static ?string $pluralModelLabel = 'types d\'équipement';
 
     public static function form(Schema $schema): Schema
     {

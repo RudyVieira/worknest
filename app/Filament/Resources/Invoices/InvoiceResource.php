@@ -18,9 +18,15 @@ class InvoiceResource extends Resource
 {
     protected static ?string $model = Invoice::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentCurrencyEuro;
 
     protected static ?string $recordTitleAttribute = 'id';
+
+    protected static ?string $navigationLabel = 'Factures';
+
+    protected static ?string $modelLabel = 'facture';
+
+    protected static ?string $pluralModelLabel = 'factures';
 
     public static function infolist(Schema $schema): Schema
     {

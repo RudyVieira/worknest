@@ -11,17 +11,17 @@ class InvoiceInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('user.id')
-                    ->label('User'),
-                TextEntry::make('reservation.id')
-                    ->label('Reservation')
+                TextEntry::make('user.name')
+                    ->label('Client'),
+                TextEntry::make('reservation_id')
+                    ->label('Réservation n°')
                     ->placeholder('-'),
                 TextEntry::make('amount')
-                    ->numeric(),
-                TextEntry::make('invoice_pdf_url')
-                    ->placeholder('-'),
+                    ->label('Montant')
+                    ->money('EUR'),
                 TextEntry::make('created_at')
-                    ->dateTime()
+                    ->label('Créé le')
+                    ->dateTime('d/m/Y H:i')
                     ->placeholder('-'),
             ]);
     }

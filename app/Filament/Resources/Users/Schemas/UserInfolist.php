@@ -11,20 +11,36 @@ class UserInfolist
     {
         return $schema
             ->components([
-                TextEntry::make('firstname'),
-                TextEntry::make('lastname'),
+                TextEntry::make('firstname')
+                    ->label('Prénom'),
+                TextEntry::make('lastname')
+                    ->label('Nom'),
                 TextEntry::make('email')
-                    ->label('Email address'),
+                    ->label('E-mail'),
                 TextEntry::make('email_verified_at')
-                    ->dateTime()
+                    ->label('E-mail vérifié le')
+                    ->dateTime('d/m/Y H:i')
                     ->placeholder('-'),
                 TextEntry::make('status')
-                    ->badge(),
+                    ->label('Statut')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'ACTIVE' => 'Actif',
+                        'SUSPENDED' => 'Suspendu',
+                        default => $state,
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'ACTIVE' => 'success',
+                        'SUSPENDED' => 'danger',
+                        default => 'gray',
+                    }),
                 TextEntry::make('created_at')
-                    ->dateTime()
+                    ->label('Créé le')
+                    ->dateTime('d/m/Y H:i')
                     ->placeholder('-'),
                 TextEntry::make('updated_at')
-                    ->dateTime()
+                    ->label('Modifié le')
+                    ->dateTime('d/m/Y H:i')
                     ->placeholder('-'),
             ]);
     }

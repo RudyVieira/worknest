@@ -65,7 +65,7 @@
                                 Capacité : {{ $space->capacity }} personnes
                             </div>
                             <div class="flex items-center text-sm text-gray-600">
-                                {{ number_format($space->price_per_hour, 2) }}€ / heure
+                                {{ number_format($space->price_per_hour, 2, ',', ' ') }} € / heure
                             </div>
                         </div>
 

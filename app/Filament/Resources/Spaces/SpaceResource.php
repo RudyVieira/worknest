@@ -21,9 +21,15 @@ class SpaceResource extends Resource
 {
     protected static ?string $model = Space::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'Espaces';
+
+    protected static ?string $modelLabel = 'espace';
+
+    protected static ?string $pluralModelLabel = 'espaces';
 
     public static function form(Schema $schema): Schema
     {

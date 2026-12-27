@@ -12,6 +12,7 @@ class EquipmentTypeForm
         return $schema
             ->components([
                 TextInput::make('name')
+                    ->label('Nom')
                     ->required(),
             ]);
     }

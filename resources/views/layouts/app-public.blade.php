@@ -36,12 +36,12 @@
                                 Mes Réservations
                             </a>
                         @endauth
-                    @hasrole('admin|owner')
-                        <x-nav-link :href="url('/admin')" :active="request()->is('admin*')">
-                            Administration
-                        </x-nav-link>
-                    @endhasrole
-
+                        @hasrole('admin|owner')
+                            <a href="{{ url('/admin') }}"
+                                class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                Administration
+                            </a>
+                        @endhasrole
                     </div>
                 </div>
                 <div class="flex items-center">
@@ -57,6 +57,17 @@
                             class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">S'inscrire</a>
                     @endauth
                 </div>
+            </div>
+
+            {{-- Petits écrans : les mêmes liens sur une seconde ligne, sans menu à ouvrir --}}
+            <div class="flex gap-6 pb-3 text-sm font-medium text-gray-600 sm:hidden">
+                <a href="{{ route('spaces.index') }}" class="py-1">Espaces</a>
+                @auth
+                    <a href="{{ route('reservations.index') }}" class="py-1">Mes Réservations</a>
+                @endauth
+                @hasrole('admin|owner')
+                    <a href="{{ url('/admin') }}" class="py-1">Administration</a>
+                @endhasrole
             </div>
         </div>
     </nav>

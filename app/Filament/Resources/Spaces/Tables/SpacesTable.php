@@ -16,34 +16,56 @@ class SpacesTable
         return $table
             ->columns([
                 TextColumn::make('name')
+                    ->label('Nom')
                     ->searchable(),
                 TextColumn::make('address')
+                    ->label('Adresse')
                     ->searchable()
                     ->toggleable(isToggledHiddenByDefault: false),
                 TextColumn::make('latitude')
+                    ->label('Latitude')
                     ->numeric()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('longitude')
+                    ->label('Longitude')
                     ->numeric()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('capacity')
+                    ->label('Capacité')
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('price_per_hour')
-                    ->numeric()
+                    ->label('Prix par heure')
+                    ->money('EUR')
                     ->sortable(),
-                TextColumn::make('owner.id')
-                    ->searchable(),
+                TextColumn::make('owner.name')
+                    ->label('Propriétaire')
+                    ->searchable(['firstname', 'lastname']),
                 TextColumn::make('status')
-                    ->badge(),
+                    ->label('Statut')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'AVAILABLE' => 'Disponible',
+                        'MAINTENANCE' => 'Maintenance',
+                        'DISABLED' => 'Désactivé',
+                        default => $state,
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'AVAILABLE' => 'success',
+                        'MAINTENANCE' => 'warning',
+                        'DISABLED' => 'danger',
+                        default => 'gray',
+                    }),
                 TextColumn::make('created_at')
-                    ->dateTime()
+                    ->label('Créé le')
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->label('Modifié le')
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

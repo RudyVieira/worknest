@@ -16,6 +16,7 @@ class EquipmentTypesTable
         return $table
             ->columns([
                 TextColumn::make('name')
+                    ->label('Nom')
                     ->searchable(),
             ])
             ->filters([
