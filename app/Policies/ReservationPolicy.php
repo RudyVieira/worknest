@@ -4,12 +4,9 @@ namespace App\Policies;
 
 use App\Models\Reservation;
 use App\Models\User;
-use Illuminate\Auth\Access\HandlesAuthorization;
 
 class ReservationPolicy
 {
-    use HandlesAuthorization;
-
     /**
      * Determine whether the user can view any models.
      */
@@ -71,6 +68,31 @@ class ReservationPolicy
      * Determine whether the user can permanently delete the model.
      */
     public function forceDelete(User $user, Reservation $reservation): bool
+    {
+        return false;
+    }
+
+    /**
+     * Determine whether the user can use bulk deletion. Filament allows any
+     * ability missing from a policy, so bulk abilities must be declared.
+     */
+    public function deleteAny(User $user): bool
+    {
+        return false;
+    }
+
+    /**
+     * Determine whether the user can restore models in bulk.
+     */
+    public function restoreAny(User $user): bool
+    {
+        return false;
+    }
+
+    /**
+     * Determine whether the user can permanently delete models in bulk.
+     */
+    public function forceDeleteAny(User $user): bool
     {
         return false;
     }

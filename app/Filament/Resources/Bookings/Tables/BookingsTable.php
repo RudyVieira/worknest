@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources\Bookings\Tables;
 
+use App\Models\User;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class BookingsTable
 {
@@ -18,8 +20,8 @@ class BookingsTable
                     ->searchable(),
                 TextColumn::make('user.name')
                     ->label('Client')
-                    ->searchable(['users.firstname', 'users.lastname'])
-                    ->sortable(),
+                    ->searchable(['firstname', 'lastname'])
+                    ->sortable(['firstname', 'lastname']),
                 TextColumn::make('space.name')
                     ->label('Espace')
                     ->searchable()
@@ -42,17 +44,13 @@ class BookingsTable
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'PENDING' => 'warning',
-                        'CONFIRMED' => 'success',
                         'CANCELLED' => 'danger',
-                        'COMPLETED' => 'info',
                         'PAID' => 'success',
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
                         'PENDING' => 'En attente',
-                        'CONFIRMED' => 'Confirmé',
                         'CANCELLED' => 'Annulé',
-                        'COMPLETED' => 'Terminé',
                         'PAID' => 'Payé',
                         default => $state,
                     })
@@ -79,19 +77,21 @@ class BookingsTable
                     ->label('Statut')
                     ->options([
                         'PENDING' => 'En attente',
-                        'CONFIRMED' => 'Confirmé',
                         'CANCELLED' => 'Annulé',
-                        'COMPLETED' => 'Terminé',
                         'PAID' => 'Payé',
                     ]),
                 SelectFilter::make('space_id')
                     ->label('Espace')
-                    ->relationship('space', 'name')
+                    ->relationship('space', 'name', fn (Builder $query) => $query->visibleInPanelTo(auth()->user()))
                     ->searchable()
                     ->preload(),
                 SelectFilter::make('user_id')
                     ->label('Client')
-                    ->relationship('user', 'firstname')
+                    ->relationship('user', 'firstname', fn (Builder $query) => $query->whereHas(
+                        'reservations',
+                        fn (Builder $query) => $query->visibleInPanelTo(auth()->user()),
+                    ))
+                    ->getOptionLabelFromRecordUsing(fn (User $record): string => $record->name)
                     ->searchable()
                     ->preload(),
             ])

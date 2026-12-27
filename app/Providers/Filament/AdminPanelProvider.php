@@ -27,6 +27,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            // Refuse toute action dont l'autorisation n'est pas définie dans une policy
+            ->strictAuthorization()
             ->colors([
                 'primary' => Color::Amber,
             ])

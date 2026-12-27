@@ -11,6 +11,9 @@ class EditSpace extends EditRecord
 {
     protected static string $resource = SpaceResource::class;
 
+    /** @var array<int, array{equipment_type_id: int, quantity: int}> */
+    protected array $cachedEquipments = [];
+
     protected function getHeaderActions(): array
     {
         return [
@@ -49,7 +52,7 @@ class EditSpace extends EditRecord
     {
         // Synchroniser les équipements avec leurs quantités
         $syncData = [];
-        foreach ($this->cachedEquipments ?? [] as $equipment) {
+        foreach ($this->cachedEquipments as $equipment) {
             $syncData[$equipment['equipment_type_id']] = ['quantity' => $equipment['quantity']];
         }
 
