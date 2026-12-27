@@ -12,6 +12,7 @@
         "alpinejs": "^3.17.6",
         "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.2.2",
+        "leaflet": "^1.9.4",
         "tailwindcss": "^4.3.5",
         "vite": "^8.4.6"
     }
