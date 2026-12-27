@@ -29,7 +29,8 @@ class UserForm
                     ->unique()
                     ->required(),
                 DateTimePicker::make('email_verified_at')
-                    ->label('Email vérifié le'),
+                    ->label('Email vérifié le')
+                    ->helperText('Sans date, l\'utilisateur doit confirmer son adresse avant de réserver ou d\'ouvrir l\'administration.'),
                 TextInput::make('password')
                     ->label('Mot de passe')
                     ->password()

@@ -49,6 +49,6 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect('/spaces');
+        return $user->hasVerifiedEmail() ? redirect('/spaces') : redirect()->route('verification.notice');
     }
 }

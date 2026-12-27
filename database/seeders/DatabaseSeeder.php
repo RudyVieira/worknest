@@ -44,6 +44,7 @@ class DatabaseSeeder extends Seeder
                 'lastname' => 'WorkNest',
                 'password' => bcrypt('password'),
                 'status' => 'ACTIVE',
+                'email_verified_at' => now(),
             ]
         );
         if (!$admin->hasRole('admin')) {
@@ -58,6 +59,7 @@ class DatabaseSeeder extends Seeder
                 'lastname' => 'Martin',
                 'password' => bcrypt('password'),
                 'status' => 'ACTIVE',
+                'email_verified_at' => now(),
             ]
         );
         if (!$testUser->hasRole('user')) {
@@ -72,6 +74,7 @@ class DatabaseSeeder extends Seeder
                 'lastname' => 'WorkNest',
                 'password' => bcrypt('password'),
                 'status' => 'ACTIVE',
+                'email_verified_at' => now(),
             ]
         );
         if (!$owner->hasRole('owner')) {

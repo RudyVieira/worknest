@@ -4,12 +4,13 @@ namespace App\Models;
 
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable, HasRoles;
@@ -23,6 +24,7 @@ class User extends Authenticatable implements FilamentUser
         'firstname',
         'lastname',
         'email',
+        'email_verified_at', // set by admins; public forms only pass validated fields
         'password',
         'status',
     ];
@@ -46,6 +48,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'anonymized_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -104,6 +107,19 @@ class User extends Authenticatable implements FilamentUser
     public function isActive(): bool
     {
         return $this->status === 'ACTIVE';
+    }
+
+    /**
+     * The demo sends no e-mail, so its visitors could never confirm an address.
+     */
+    public function hasVerifiedEmail(): bool
+    {
+        return config('demo.enabled') || $this->email_verified_at !== null;
+    }
+
+    public function isAnonymized(): bool
+    {
+        return $this->anonymized_at !== null;
     }
 
     /**

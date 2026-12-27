@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\AccountClosure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,13 +35,17 @@ class ProfileController extends Controller
 
         $request->user()->save();
 
+        if (! $request->user()->hasVerifiedEmail() && $request->user()->wasChanged('email')) {
+            $request->user()->sendEmailVerificationNotification();
+        }
+
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
 
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, AccountClosure $closure): RedirectResponse
     {
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
@@ -48,19 +53,17 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        if (! $user->canBeDeleted()) {
-            return back()->withErrors([
-                'password' => 'Ce compte est lié à des réservations, des factures ou des espaces, qui doivent être conservés. Contactez un administrateur.',
-            ], 'userDeletion');
+        if ($obstacle = $closure->obstacle($user)) {
+            return back()->withErrors(['password' => $obstacle], 'userDeletion');
         }
 
         Auth::logout();
 
-        $user->delete();
+        $closure->close($user);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return Redirect::to('/');
+        return Redirect::to('/')->with('success', 'Votre compte est supprimé et vos données personnelles sont effacées.');
     }
 }

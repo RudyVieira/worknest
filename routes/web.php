@@ -22,7 +22,7 @@ Route::middleware('auth')->group(function () {
 
     // Booking routes
     Route::post('/spaces/{space}/book', [SpaceController::class, 'book'])
-        ->middleware('throttle:booking')
+        ->middleware(['verified', 'throttle:booking'])
         ->name('spaces.book');
 
     // Payment routes
