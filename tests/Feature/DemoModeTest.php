@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Demo\DemoSandbox;
+use App\Models\Reservation;
 use App\Models\Space;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class DemoModeTest extends TestCase
@@ -189,6 +191,31 @@ class DemoModeTest extends TestCase
         $this->assertSame('sk_test_x', config('services.stripe.secret'));
     }
 
+    public function test_the_stripe_webhook_updates_the_right_copy(): void
+    {
+        config([
+            'services.stripe.key' => 'pk_test_x',
+            'services.stripe.secret' => 'sk_test_x',
+            'services.stripe.webhook.secret' => 'whsec_test',
+        ]);
+        $this->enableDemo();
+        [$paying, $other] = [$this->demo->create(), $this->demo->create()];
+
+        foreach ([$paying, $other] as $id) {
+            $this->demo->open($id);
+            Reservation::factory()->pending()->create(['total_price' => 20, 'stripe_payment_intent_id' => 'pi_1']);
+        }
+
+        $this->demo->useTemplate();
+        $this->sendPaymentWebhook($paying)->assertOk();
+        $this->sendPaymentWebhook((string) Str::uuid())->assertOk()->assertJson(['status' => 'ignored']);
+
+        $this->demo->open($paying);
+        $this->assertSame('PAID', Reservation::sole()->status);
+        $this->demo->open($other);
+        $this->assertSame('PENDING', Reservation::sole()->status);
+    }
+
     public function test_nothing_leaves_the_demo(): void
     {
         config(['mail.default' => 'smtp', 'queue.default' => 'redis', 'session.driver' => 'database', 'cache.default' => 'database']);
@@ -224,6 +251,29 @@ class DemoModeTest extends TestCase
 
         Space::factory()->create(['name' => 'Espace de démonstration', 'status' => 'AVAILABLE']);
         $this->demo->useTemplate();
+    }
+
+    private function sendPaymentWebhook(string $sandbox): TestResponse
+    {
+        $timestamp = time();
+        $payload = json_encode([
+            'id' => 'evt_1',
+            'object' => 'event',
+            'type' => 'payment_intent.succeeded',
+            'data' => ['object' => [
+                'id' => 'pi_1',
+                'object' => 'payment_intent',
+                'status' => 'succeeded',
+                'amount_received' => 2000,
+                'currency' => 'eur',
+                'metadata' => ['demo_sandbox' => $sandbox],
+            ]],
+        ]);
+
+        return $this->call('POST', '/webhook/stripe', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1=".hash_hmac('sha256', "{$timestamp}.{$payload}", 'whsec_test'),
+        ], content: $payload);
     }
 
     private function login(string $account): string
