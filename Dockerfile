@@ -1,62 +1,65 @@
-FROM php:8.3-fpm
+# syntax=docker/dockerfile:1
 
-# Arguments
-ARG user=www
-ARG uid=1000
+# ---------------------------------------------------------------------------
+# PHP 8.5 depuis les paquets Alpine : extensions précompilées, donc une image
+# construite en quelques minutes même sur une petite machine.
+# ---------------------------------------------------------------------------
+FROM alpine:3.25 AS base
 
-# Installation des dépendances système
-RUN apt-get update && apt-get install -y \
-    git \
-    curl \
-    libpng-dev \
-    libonig-dev \
-    libxml2-dev \
-    libzip-dev \
-    zip \
-    unzip \
-    libicu-dev \
-    libfreetype6-dev \
-    libjpeg62-turbo-dev \
-    libwebp-dev \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache \
+        icu-data-full \
+        php85 \
+        php85-bcmath \
+        php85-ctype \
+        php85-curl \
+        php85-dom \
+        php85-exif \
+        php85-fileinfo \
+        php85-fpm \
+        php85-gd \
+        php85-iconv \
+        php85-intl \
+        php85-mbstring \
+        php85-openssl \
+        php85-pcntl \
+        php85-pdo_mysql \
+        php85-pdo_sqlite \
+        php85-pecl-redis \
+        php85-phar \
+        php85-posix \
+        php85-session \
+        php85-simplexml \
+        php85-sodium \
+        php85-tokenizer \
+        php85-xml \
+        php85-xmlreader \
+        php85-xmlwriter \
+        php85-zip \
+        unzip \
+    && ln -sf /usr/bin/php85 /usr/bin/php \
+    && ln -sf /usr/sbin/php-fpm85 /usr/sbin/php-fpm \
+    && adduser -D -u 1000 www
 
-# Installation des extensions PHP
-RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip intl
+COPY docker/php/fpm.conf /etc/php85/php-fpm.conf
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Installation de l'extension Redis via PECL
-RUN pecl install redis \
-    && docker-php-ext-enable redis
-
-# Installation de Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
-
-# Création de l'utilisateur système
-RUN useradd -G www-data,root -u $uid -d /home/$user $user
-RUN mkdir -p /home/$user/.composer && \
-    chown -R $user:$user /home/$user
-
-# Réglages PHP
-COPY docker/php/dev.ini /usr/local/etc/php/conf.d/zz-worknest.ini
-
-# Configuration du répertoire de travail
 WORKDIR /var/www/html
-RUN chown $user:$user /var/www/html
+RUN chown www:www /var/www/html
 
-# À partir d'ici tout est fait par l'utilisateur applicatif : vendor/ lui
-# appartient, ce qui permet de relancer Composer dans le conteneur.
-USER $user
+# Rien ne s'exécute en root : ni PHP, ni Composer, ni Artisan.
+USER www
 
-# Dépendances PHP (couche mise en cache tant que composer.lock ne change pas)
-COPY --chown=$user:$user composer.json composer.lock ./
-RUN composer install --no-interaction --no-scripts --no-autoloader
-
-# Copie des fichiers de l'application
-COPY --chown=$user:$user . /var/www/html
-RUN composer dump-autoload --optimize \
-    && chmod -R 775 storage bootstrap/cache
-
-# Exposition du port
 EXPOSE 9000
-
 CMD ["php-fpm"]
+
+# ---------------------------------------------------------------------------
+# Développement : le code est monté depuis la machine hôte, seul vendor/ est
+# préparé dans l'image.
+# ---------------------------------------------------------------------------
+FROM base AS dev
+
+COPY docker/php/dev.ini /etc/php85/conf.d/zz-worknest.ini
+COPY --chown=www:www composer.json composer.lock ./
+RUN composer install --no-interaction --no-scripts --no-autoloader
+COPY --chown=www:www . .
+RUN composer dump-autoload --optimize --no-scripts

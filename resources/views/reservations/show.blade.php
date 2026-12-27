@@ -16,7 +16,7 @@
 
     <div class="bg-white rounded-lg shadow-lg overflow-hidden">
         <!-- Header -->
-        <div class="bg-gradient-to-r from-indigo-500 to-purple-600 px-8 py-6">
+        <div class="bg-linear-to-r from-indigo-500 to-purple-600 px-8 py-6">
             <h1 class="text-3xl font-bold text-white">Réservation #{{ $reservation->id }}</h1>
             <div class="mt-2">
                 @if($reservation->status === 'PAID')

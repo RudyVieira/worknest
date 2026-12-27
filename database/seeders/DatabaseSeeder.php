@@ -11,8 +11,6 @@ use Carbon\Carbon;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
 use Zap\Enums\ScheduleTypes;
 use Zap\Models\SchedulePeriod;
 
@@ -28,122 +26,7 @@ class DatabaseSeeder extends Seeder
         $this->command->info('🚀 Starting database seeding...');
         $this->command->info('');
 
-        // ========================================
-        // PERMISSIONS & ROLES
-        // ========================================
-        $this->command->info('📋 Creating permissions...');
-
-        $permissions = [
-            // Space permissions
-            'view_spaces',
-            'create_spaces',
-            'edit_spaces',
-            'delete_spaces',
-
-            // User permissions
-            'view_users',
-            'create_users',
-            'edit_users',
-            'delete_users',
-            'manage_user_roles',
-            'assign_space_owner',
-
-            // Equipment permissions
-            'view_equipment_types',
-            'create_equipment_types',
-            'edit_equipment_types',
-            'delete_equipment_types',
-
-            // Space equipment permissions
-            'manage_space_equipment',
-
-            // Schedule permissions
-            'view_schedules',
-            'create_schedules',
-            'edit_schedules',
-            'delete_schedules',
-
-            // Reservation permissions
-            'view_all_reservations',
-            'view_own_space_reservations',
-
-            // Invoice permissions
-            'view_all_invoices',
-            'view_own_space_invoices',
-
-            // Statistics permissions
-            'view_all_statistics',
-            'view_own_space_statistics',
-
-            // Legacy permissions
-            'manage users',
-            'manage spaces',
-            'manage reservations',
-            'view reports',
-        ];
-
-        foreach ($permissions as $permission) {
-            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
-        }
-
-        // Create Admin role
-        $this->command->info('👑 Creating admin role...');
-        $adminRole = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
-        $adminRole->syncPermissions([
-            'view_spaces',
-            'create_spaces',
-            'edit_spaces',
-            'delete_spaces',
-            'view_users',
-            'create_users',
-            'edit_users',
-            'delete_users',
-            'manage_user_roles',
-            'assign_space_owner',
-            'view_equipment_types',
-            'create_equipment_types',
-            'edit_equipment_types',
-            'delete_equipment_types',
-            'manage_space_equipment',
-            'view_schedules',
-            'create_schedules',
-            'edit_schedules',
-            'delete_schedules',
-            'view_all_reservations',
-            'view_all_invoices',
-            'view_all_statistics',
-            'manage users',
-            'manage spaces',
-            'manage reservations',
-            'view reports',
-        ]);
-
-        // Create Space Owner role
-        $this->command->info('👤 Creating owner role...');
-        $ownerRole = Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
-        $ownerRole->syncPermissions([
-            'view_equipment_types',
-            'create_equipment_types',
-            'edit_equipment_types',
-            'delete_equipment_types',
-            'manage_space_equipment',
-            'view_schedules',
-            'create_schedules',
-            'edit_schedules',
-            'delete_schedules',
-            'view_own_space_reservations',
-            'view_own_space_invoices',
-            'view_own_space_statistics',
-            'manage spaces',
-            'view reports',
-        ]);
-
-        // Create User role
-        $this->command->info('👥 Creating user role...');
-        $userRole = Role::firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
-
-        // Reset cached roles and permissions
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        $this->call(RolesAndPermissionsSeeder::class);
 
         // ========================================
         // USERS

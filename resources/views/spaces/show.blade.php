@@ -24,7 +24,7 @@
                         <img src="{{ Storage::url($space->image) }}" alt="{{ $space->name }}" class="w-full h-full object-cover">
                     </div>
                 @else
-                    <div class="h-64 bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
+                    <div class="h-64 bg-linear-to-br from-indigo-400 to-purple-500 flex items-center justify-center">
                         <svg class="h-32 w-32 text-white opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
                         </svg>
@@ -85,7 +85,7 @@
                 <h2 class="text-xl font-bold text-gray-900 mb-4">Réserver cet espace</h2>
 
                 @if($errors->any())
-                    <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
+                    <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm">
                         <ul class="list-disc list-inside text-sm">
                             @foreach($errors->all() as $error)
                                 <li>{{ $error }}</li>
@@ -95,13 +95,13 @@
                 @endif
 
                 @if(session('error'))
-                    <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded text-sm">
+                    <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm text-sm">
                         {{ session('error') }}
                     </div>
                 @endif
 
                 @if(session('success'))
-                    <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded text-sm">
+                    <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-sm text-sm">
                         {{ session('success') }}
                     </div>
                 @endif
@@ -112,7 +112,7 @@
                     <div class="grid grid-cols-7 gap-1">
                         @foreach($nextDays as $day)
                             <a href="{{ route('spaces.show', ['space' => $space, 'date' => $day['date']]) }}" 
-                                class="text-center p-2 rounded {{ $date == $day['date'] ? 'bg-indigo-600 text-white' : ($day['has_availability'] ? 'bg-gray-100 hover:bg-gray-200' : 'bg-gray-50 text-gray-400 cursor-not-allowed') }}">
+                                class="text-center p-2 rounded-sm {{ $date == $day['date'] ? 'bg-indigo-600 text-white' : ($day['has_availability'] ? 'bg-gray-100 hover:bg-gray-200' : 'bg-gray-50 text-gray-400 cursor-not-allowed') }}">
                                 <div class="text-xs">{{ $day['day_name'] }}</div>
                                 <div class="text-sm font-bold">{{ $day['day_number'] }}</div>
                             </a>
@@ -138,7 +138,7 @@
                                     Nombre de personnes
                                 </label>
                                 <select name="number_of_people" id="number_of_people" 
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    class="block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500"
                                     required>
                                     @for($i = 1; $i <= $space->capacity; $i++)
                                         <option value="{{ $i }}" {{ old('number_of_people', 1) == $i ? 'selected' : '' }}>

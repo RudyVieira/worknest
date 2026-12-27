@@ -33,7 +33,7 @@
                         </label>
                         <input type="text" id="billing-name" name="billing_name" 
                             value="{{ auth()->user()->firstname }} {{ auth()->user()->lastname }}"
-                            class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            class="block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500"
                             required>
                     </div>
 

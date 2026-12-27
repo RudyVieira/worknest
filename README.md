@@ -2,7 +2,7 @@
 
 Application de réservation d'espaces de coworking : catalogue avec carte, réservation par créneau et par nombre de personnes, paiement Stripe, factures, et back-office pour les administrateurs et les propriétaires d'espaces.
 
-**Technologies** : Laravel, Filament, Tailwind CSS, Alpine.js, MySQL, Redis, Docker.
+**Technologies** : PHP 8.5, Laravel 13, Filament 5, Tailwind CSS 4, Alpine.js, Vite 8, MySQL 9.7 LTS, Redis 8, Docker.
 
 ## Installation
 
@@ -79,6 +79,8 @@ Les tests utilisent une base SQLite en mémoire et refusent de démarrer sur une
 **Page sans mise en forme.** Le conteneur `node` n'a pas fini de compiler, ou s'est arrêté en laissant le fichier `public/hot`. Relancez-le avec `docker compose restart node`.
 
 **`Host '…' is not allowed to connect to this MySQL server`, ou `db` reste `unhealthy`.** La première initialisation de MySQL a été interrompue. Recréez la base (son contenu est perdu) : `docker compose down -v`, puis `docker compose up -d` et reprenez à l'étape 3.
+
+**Vous aviez déjà installé une version précédente (MySQL 8.0).** MySQL ne sait pas passer directement de 8.0 à 9.7. Si vos données locales sont sans importance, repartez de zéro avec `docker compose down -v`. Sinon, exportez-les avec `mysqldump` avant de changer de version.
 
 **`vendor/autoload.php` introuvable.** L'installation des dépendances PHP a été interrompue. Relancez `docker compose exec app composer install`.
 
