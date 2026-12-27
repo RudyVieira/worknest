@@ -3,195 +3,161 @@
 namespace App\Http\Controllers;
 
 use App\Models\Reservation;
-use App\Models\Invoice;
+use App\Services\ReservationPayment;
+use App\Services\StripeGateway;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Stripe\Stripe;
-use Stripe\PaymentIntent;
+use Illuminate\View\View;
+use Stripe\Event;
 use Stripe\Exception\ApiErrorException;
+use Stripe\Exception\SignatureVerificationException;
+use Stripe\PaymentIntent;
+use Stripe\Webhook;
+use UnexpectedValueException;
 
 class PaymentController extends Controller
 {
-    public function __construct()
-    {
-        Stripe::setApiKey(config('services.stripe.secret'));
-    }
+    public function __construct(
+        private readonly StripeGateway $stripe,
+        private readonly ReservationPayment $payment,
+    ) {}
 
     /**
-     * Show payment page for a reservation.
+     * Show the payment page of a reservation.
      */
-    public function show(Reservation $reservation)
+    public function show(Reservation $reservation): View|RedirectResponse
     {
-        // Verify authorization
-        if ($reservation->user_id !== auth()->id()) {
-            abort(403, 'Non autorisé');
-        }
+        $this->ensureOwnedByCurrentUser($reservation);
 
-        // Verify reservation is pending
         if ($reservation->status !== 'PENDING') {
-            return redirect()->route('reservations.show', $reservation)
-                ->with('error', 'Cette réservation a déjà été traitée.');
+            return $this->toReservation($reservation, 'error', 'Cette réservation a déjà été traitée.');
         }
 
-        $reservation->load(['space', 'user']);
+        if (! $this->stripe->isConfigured()) {
+            return $this->toReservation($reservation, 'error', 'Le paiement est momentanément indisponible.');
+        }
 
-        // Create or retrieve Payment Intent
         try {
-            if ($reservation->stripe_payment_intent_id) {
-                // Retrieve existing payment intent
-                $paymentIntent = PaymentIntent::retrieve($reservation->stripe_payment_intent_id);
-                
-                // If payment intent is not in correct state, create a new one
-                if (!in_array($paymentIntent->status, ['requires_payment_method', 'requires_confirmation', 'requires_action'])) {
-                    $paymentIntent = $this->createPaymentIntent($reservation);
-                    $reservation->update(['stripe_payment_intent_id' => $paymentIntent->id]);
-                }
-            } else {
-                // Create new payment intent
-                $paymentIntent = $this->createPaymentIntent($reservation);
-                $reservation->update(['stripe_payment_intent_id' => $paymentIntent->id]);
-            }
-
-            return view('payment.checkout', [
-                'reservation' => $reservation,
-                'clientSecret' => $paymentIntent->client_secret,
-                'stripeKey' => config('services.stripe.key'),
-            ]);
-
+            $intent = $this->usableIntent($reservation);
         } catch (ApiErrorException $e) {
-            return back()->with('error', 'Erreur lors de la création du paiement: ' . $e->getMessage());
-        }
-    }
+            // Stripe's message may contain technical details: log it, do not show it
+            report($e);
 
-    /**
-     * Create a Stripe Payment Intent.
-     */
-    private function createPaymentIntent(Reservation $reservation): PaymentIntent
-    {
-        return PaymentIntent::create([
-            'amount' => $reservation->total_price * 100, // Convert to cents
-            'currency' => 'eur',
-            'metadata' => [
-                'reservation_id' => $reservation->id,
-                'user_id' => $reservation->user_id,
-                'space_id' => $reservation->space_id,
-                'number_of_people' => $reservation->number_of_people,
-            ],
-            'description' => "Réservation de {$reservation->space->name} pour le {$reservation->start_datetime->format('d/m/Y')} - {$reservation->number_of_people} personne(s)",
-            'automatic_payment_methods' => [
-                'enabled' => true,
-            ],
+            return $this->toReservation($reservation, 'error', 'Le paiement est momentanément indisponible. Veuillez réessayer plus tard.');
+        }
+
+        if ($intent->status === PaymentIntent::STATUS_SUCCEEDED) {
+            return redirect()->route('payment.success', $reservation);
+        }
+
+        return view('payment.checkout', [
+            'reservation' => $reservation->load('space'),
+            'clientSecret' => $intent->client_secret,
+            'stripeKey' => config('services.stripe.key'),
         ]);
     }
 
     /**
-     * Handle payment success callback.
+     * Check the payment with Stripe once the browser reports a success.
      */
-    public function success(Request $request, Reservation $reservation)
+    public function success(Reservation $reservation): RedirectResponse
     {
-        // Verify authorization
-        if ($reservation->user_id !== auth()->id()) {
-            abort(403, 'Non autorisé');
+        $this->ensureOwnedByCurrentUser($reservation);
+
+        if ($reservation->status === 'PAID') {
+            return $this->toReservation($reservation, 'success', 'Votre réservation est confirmée.');
+        }
+
+        if (! $reservation->stripe_payment_intent_id || ! $this->stripe->isConfigured()) {
+            return $this->toReservation($reservation, 'error', 'Aucun paiement n\'a été trouvé pour cette réservation.');
         }
 
         try {
-            // Retrieve the payment intent
-            $paymentIntent = PaymentIntent::retrieve($reservation->stripe_payment_intent_id);
-
-            if ($paymentIntent->status === 'succeeded') {
-                // Update reservation
-                $reservation->update([
-                    'status' => 'PAID',
-                    'paid_at' => now(),
-                ]);
-
-                // Create invoice
-                Invoice::create([
-                    'user_id' => $reservation->user_id,
-                    'reservation_id' => $reservation->id,
-                    'amount' => $reservation->total_price,
-                ]);
-
-                // Log activity
-                auth()->user()->activityLogs()->create([
-                    'action' => "Paiement confirmé pour la réservation #{$reservation->id}",
-                ]);
-
-                return redirect()->route('reservations.show', $reservation)
-                    ->with('success', 'Paiement réussi ! Votre réservation est confirmée.');
-            }
-
-            return redirect()->route('payment.show', $reservation)
-                ->with('error', 'Le paiement n\'a pas été confirmé. Veuillez réessayer.');
-
+            $intent = $this->stripe->retrieveIntent($reservation->stripe_payment_intent_id);
         } catch (ApiErrorException $e) {
-            return redirect()->route('payment.show', $reservation)
-                ->with('error', 'Erreur lors de la vérification du paiement: ' . $e->getMessage());
+            report($e);
+
+            return $this->toReservation($reservation, 'error', 'Le paiement n\'a pas pu être vérifié. Sa confirmation peut prendre quelques minutes.');
         }
+
+        return $this->payment->confirm($reservation, $intent)
+            ? $this->toReservation($reservation, 'success', 'Paiement réussi ! Votre réservation est confirmée.')
+            : $this->toReservation($reservation, 'error', 'Le paiement n\'a pas été confirmé. Veuillez réessayer.');
     }
 
     /**
      * Handle payment cancellation.
      */
-    public function cancel(Reservation $reservation)
+    public function cancel(Reservation $reservation): RedirectResponse
     {
-        // Verify authorization
-        if ($reservation->user_id !== auth()->id()) {
-            abort(403, 'Non autorisé');
-        }
+        $this->ensureOwnedByCurrentUser($reservation);
 
-        return redirect()->route('reservations.show', $reservation)
-            ->with('info', 'Paiement annulé. Vous pouvez réessayer quand vous voulez.');
+        return $this->toReservation($reservation, 'info', 'Paiement annulé. Vous pouvez réessayer quand vous voulez.');
     }
 
     /**
      * Handle Stripe webhook.
      */
-    public function webhook(Request $request)
+    public function webhook(Request $request): JsonResponse
     {
-        $payload = $request->getContent();
-        $sigHeader = $request->header('Stripe-Signature');
-        $webhookSecret = config('services.stripe.webhook.secret');
+        $secret = config('services.stripe.webhook.secret');
+
+        // Without a secret, anyone could forge a payment confirmation
+        abort_if(blank($secret), 503, 'Webhook not configured');
 
         try {
-            $event = \Stripe\Webhook::constructEvent(
-                $payload,
-                $sigHeader,
-                $webhookSecret
+            $event = Webhook::constructEvent(
+                $request->getContent(),
+                (string) $request->header('Stripe-Signature'),
+                $secret,
+                (int) config('services.stripe.webhook.tolerance'),
             );
-        } catch (\UnexpectedValueException $e) {
-            // Invalid payload
-            return response()->json(['error' => 'Invalid payload'], 400);
-        } catch (\Stripe\Exception\SignatureVerificationException $e) {
-            // Invalid signature
-            return response()->json(['error' => 'Invalid signature'], 400);
+        } catch (UnexpectedValueException|SignatureVerificationException) {
+            return response()->json(['error' => 'Invalid webhook'], 400);
         }
 
-        // Handle the event
-        if ($event->type === 'payment_intent.succeeded') {
-            $paymentIntent = $event->data->object;
-            $reservationId = $paymentIntent->metadata->reservation_id ?? null;
+        if ($event->type === Event::PAYMENT_INTENT_SUCCEEDED) {
+            /** @var PaymentIntent $intent */
+            $intent = $event->data->object;
+            $reservation = Reservation::firstWhere('stripe_payment_intent_id', $intent->id);
 
-            if ($reservationId) {
-                $reservation = Reservation::find($reservationId);
-
-                if ($reservation && $reservation->status === 'PENDING') {
-                    $reservation->update([
-                        'status' => 'PAID',
-                        'paid_at' => now(),
-                    ]);
-
-                    // Create invoice if not exists
-                    if (!$reservation->invoice) {
-                        Invoice::create([
-                            'user_id' => $reservation->user_id,
-                            'reservation_id' => $reservation->id,
-                            'amount' => $reservation->total_price,
-                        ]);
-                    }
-                }
+            if ($reservation) {
+                $this->payment->confirm($reservation, $intent);
             }
         }
 
         return response()->json(['status' => 'success']);
+    }
+
+    /**
+     * Reuse the current payment intent, or create one if it can no longer be paid.
+     *
+     * @throws ApiErrorException
+     */
+    private function usableIntent(Reservation $reservation): PaymentIntent
+    {
+        if ($reservation->stripe_payment_intent_id) {
+            $intent = $this->stripe->retrieveIntent($reservation->stripe_payment_intent_id);
+
+            if ($intent->status !== PaymentIntent::STATUS_CANCELED) {
+                return $intent;
+            }
+        }
+
+        $intent = $this->stripe->createIntent($reservation);
+        $reservation->update(['stripe_payment_intent_id' => $intent->id]);
+
+        return $intent;
+    }
+
+    private function ensureOwnedByCurrentUser(Reservation $reservation): void
+    {
+        abort_unless($reservation->user_id === auth()->id(), 403, 'Non autorisé');
+    }
+
+    private function toReservation(Reservation $reservation, string $level, string $message): RedirectResponse
+    {
+        return redirect()->route('reservations.show', $reservation)->with($level, $message);
     }
 }
