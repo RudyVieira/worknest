@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DemoController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SpaceController;
@@ -28,6 +29,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/payment/{reservation}', [PaymentController::class, 'show'])->name('payment.show');
     Route::get('/payment/{reservation}/success', [PaymentController::class, 'success'])->name('payment.success');
     Route::get('/payment/{reservation}/cancel', [PaymentController::class, 'cancel'])->name('payment.cancel');
+
+    Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])
+        ->middleware('throttle:invoices')
+        ->name('invoices.pdf');
 
     // Reservations routes
     Route::get('/my-reservations', [SpaceController::class, 'myReservations'])->name('reservations.index');

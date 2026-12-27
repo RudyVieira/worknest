@@ -53,7 +53,12 @@ class Reservation extends Model
 
     public function invoice(): HasOne
     {
-        return $this->hasOne(Invoice::class);
+        return $this->hasOne(Invoice::class)->where('type', Invoice::INVOICE);
+    }
+
+    public function creditNote(): HasOne
+    {
+        return $this->hasOne(Invoice::class)->where('type', Invoice::CREDIT_NOTE);
     }
 
     public function zapAppointment(): BelongsTo

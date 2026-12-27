@@ -14,6 +14,7 @@ class ReservationPayment
     public function __construct(
         private readonly SpaceAvailability $availability,
         private readonly ReservationRefund $refund,
+        private readonly InvoiceIssuer $invoices,
     ) {}
 
     /**
@@ -60,10 +61,7 @@ class ReservationPayment
 
             $reservation->update(['status' => 'PAID', 'paid_at' => now()]);
 
-            $reservation->invoice()->firstOrCreate([], [
-                'user_id' => $reservation->user_id,
-                'amount' => $reservation->total_price,
-            ]);
+            $this->invoices->invoice($reservation);
 
             $reservation->user->activityLogs()->create([
                 'action' => "Paiement confirmé pour la réservation #{$reservation->id}",

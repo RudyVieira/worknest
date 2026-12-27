@@ -183,7 +183,7 @@ class SpaceController extends Controller
             'Non autorisé',
         );
 
-        $reservation->load(['space', 'user', 'invoice']);
+        $reservation->load(['space', 'user', 'invoice', 'creditNote']);
 
         return view('reservations.show', compact('reservation'));
     }

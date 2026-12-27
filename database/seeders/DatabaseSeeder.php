@@ -7,6 +7,7 @@ use App\Models\Space;
 use App\Models\EquipmentType;
 use App\Models\Reservation;
 use App\Models\Invoice;
+use App\Services\InvoiceIssuer;
 use Carbon\Carbon;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -132,14 +133,10 @@ class DatabaseSeeder extends Seeder
         $this->command->info('💰 Creating invoices for paid reservations...');
 
         // Create invoices for paid reservations
-        $paidReservations = Reservation::where('status', 'PAID')->get();
+        // In payment order: invoice numbers must follow their dates
+        $paidReservations = Reservation::with('user', 'space')->where('status', 'PAID')->orderBy('paid_at')->get();
         foreach ($paidReservations as $reservation) {
-            Invoice::factory()->create([
-                'user_id' => $reservation->user_id,
-                'reservation_id' => $reservation->id,
-                'amount' => $reservation->total_price,
-                'created_at' => $reservation->paid_at,
-            ]);
+            app(InvoiceIssuer::class)->invoice($reservation, $reservation->paid_at);
         }
 
         // ========================================
