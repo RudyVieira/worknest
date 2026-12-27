@@ -80,6 +80,13 @@
                         <span>Paiement sécurisé par Stripe</span>
                     </div>
                     <p class="text-xs text-gray-500 mt-2">
+                        @if ($reservation->refundDeadline()->isFuture())
+                            Annulation gratuite jusqu'au {{ $reservation->refundDeadline()->isoFormat('D MMMM à HH:mm') }}, puis sans remboursement.
+                        @else
+                            Cette réservation commence dans moins de {{ config('booking.refund_hours') }} h : elle ne pourra pas être remboursée.
+                        @endif
+                    </p>
+                    <p class="text-xs text-gray-500 mt-2">
                         Vos informations de paiement sont cryptées et sécurisées. Nous ne stockons pas vos données bancaires.
                     </p>
                 </div>

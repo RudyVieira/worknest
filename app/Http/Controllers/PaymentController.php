@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Demo\DemoSandbox;
 use App\Models\Reservation;
 use App\Services\ReservationPayment;
+use App\Services\ReservationRefund;
 use App\Services\StripeGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +15,7 @@ use Stripe\Event;
 use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\PaymentIntent;
+use Stripe\Refund;
 use Stripe\Webhook;
 use UnexpectedValueException;
 
@@ -22,6 +24,7 @@ class PaymentController extends Controller
     public function __construct(
         private readonly StripeGateway $stripe,
         private readonly ReservationPayment $payment,
+        private readonly ReservationRefund $refund,
     ) {}
 
     /**
@@ -84,13 +87,18 @@ class PaymentController extends Controller
 
         try {
             $intent = $this->stripe->retrieveIntent($reservation->stripe_payment_intent_id);
+            $confirmed = $this->payment->confirm($reservation, $intent);
         } catch (ApiErrorException $e) {
             report($e);
 
             return $this->toReservation($reservation, 'error', 'Le paiement n\'a pas pu être vérifié. Sa confirmation peut prendre quelques minutes.');
         }
 
-        return $this->payment->confirm($reservation, $intent)
+        if ($reservation->refresh()->refund_status) {
+            return $this->toReservation($reservation, 'error', 'Votre paiement est arrivé trop tard : les places ne sont plus disponibles. Il vous est intégralement remboursé.');
+        }
+
+        return $confirmed
             ? $this->toReservation($reservation, 'success', 'Paiement réussi ! Votre réservation est confirmée.')
             : $this->toReservation($reservation, 'error', 'Le paiement n\'a pas été confirmé. Veuillez réessayer.');
     }
@@ -126,19 +134,23 @@ class PaymentController extends Controller
             return response()->json(['error' => 'Invalid webhook'], 400);
         }
 
-        if ($event->type === Event::PAYMENT_INTENT_SUCCEEDED) {
-            /** @var PaymentIntent $intent */
-            $intent = $event->data->object;
-            // In demo mode, the reservation is in the visitor's own database (which may have expired)
-            if ($demo->enabled() && ! $demo->open($intent->metadata['demo_sandbox'] ?? null)) {
-                return response()->json(['status' => 'ignored']);
-            }
+        /** @var PaymentIntent|Refund $object */
+        $object = $event->data->object;
 
-            $reservation = Reservation::firstWhere('stripe_payment_intent_id', $intent->id);
+        // In demo mode, the reservation is in the visitor's own database (which may have expired)
+        if ($demo->enabled() && ! $demo->open($object->metadata['demo_sandbox'] ?? null)) {
+            return response()->json(['status' => 'ignored']);
+        }
+
+        // An exception answers with an error 500: Stripe sends the event again later
+        if ($event->type === Event::PAYMENT_INTENT_SUCCEEDED) {
+            $reservation = Reservation::firstWhere('stripe_payment_intent_id', $object->id);
 
             if ($reservation) {
-                $this->payment->confirm($reservation, $intent);
+                $this->payment->confirm($reservation, $object);
             }
+        } elseif (in_array($event->type, [Event::REFUND_UPDATED, Event::REFUND_FAILED], true)) {
+            $this->refund->record($object);
         }
 
         return response()->json(['status' => 'success']);

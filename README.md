@@ -54,12 +54,17 @@ STRIPE_WEBHOOK_SECRET=whsec_...
 | Règle | Valeur | Réglage dans `.env` |
 | --- | --- | --- |
 | Délai pour payer avant que les places soient libérées | 30 minutes | `BOOKING_PAYMENT_DELAY` |
+| Annulation d'une réservation payée avec remboursement intégral | jusqu'à 24 h avant le début | `BOOKING_REFUND_HOURS` |
 
 Les places sont libérées dès que le délai est dépassé. La commande `reservations:expire` annule ensuite la réservation et ferme son paiement Stripe. Elle est planifiée chaque minute : hors de la démo, un serveur doit donc faire tourner `php artisan schedule:work`. En développement, lancez-la à la main si besoin :
 
 ```bash
 docker compose exec app php artisan reservations:expire
 ```
+
+Le remboursement part automatiquement vers la carte du client. Un paiement qui arrive après la libération des places est aussi remboursé. Si une banque refuse un remboursement, il apparaît « échoué » dans les réservations du back-office et doit être fait autrement.
+
+Les réservations payées d'exemple n'ont pas de vrai paiement Stripe : hors de la démo, qui simule leur remboursement, elles ne peuvent pas être annulées.
 
 ## Démo en ligne
 
@@ -101,7 +106,7 @@ HTTPS est obligatoire : sans lui, les navigateurs refusent les cookies et la con
 
 ### Webhook Stripe
 
-Dans le [tableau de bord Stripe](https://dashboard.stripe.com/test/webhooks), en mode test, ajoutez un point de terminaison `https://votre-domaine/webhook/stripe` pour l'événement `payment_intent.succeeded`. Copiez son secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET`.
+Dans le [tableau de bord Stripe](https://dashboard.stripe.com/test/webhooks), en mode test, ajoutez un point de terminaison `https://votre-domaine/webhook/stripe` pour les événements `payment_intent.succeeded`, `refund.updated` et `refund.failed`. Copiez son secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET`.
 
 ### Mettre à jour la démo
 

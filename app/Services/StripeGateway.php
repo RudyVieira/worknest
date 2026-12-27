@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Demo\DemoSandbox;
 use App\Models\Reservation;
 use Stripe\PaymentIntent;
+use Stripe\Refund;
 use Stripe\StripeClient;
 
 /**
@@ -45,6 +46,20 @@ class StripeGateway
     public function cancelIntent(string $id): PaymentIntent
     {
         return $this->client()->paymentIntents->cancel($id);
+    }
+
+    public function refund(Reservation $reservation): Refund
+    {
+        return $this->client()->refunds->create([
+            'payment_intent' => $reservation->stripe_payment_intent_id,
+            'metadata' => array_filter([
+                'reservation_id' => $reservation->id,
+                'demo_sandbox' => app(DemoSandbox::class)->current(),
+            ]),
+        ], [
+            // Repeating the request (double click, network failure) returns the same refund
+            'idempotency_key' => "refund-{$reservation->stripe_payment_intent_id}",
+        ]);
     }
 
     private function client(): StripeClient

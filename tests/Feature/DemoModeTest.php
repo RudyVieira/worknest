@@ -13,11 +13,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Tests\Concerns\SendsStripeWebhooks;
 use Tests\TestCase;
 
 class DemoModeTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SendsStripeWebhooks;
 
     private string $path;
 
@@ -193,11 +194,7 @@ class DemoModeTest extends TestCase
 
     public function test_the_stripe_webhook_updates_the_right_copy(): void
     {
-        config([
-            'services.stripe.key' => 'pk_test_x',
-            'services.stripe.secret' => 'sk_test_x',
-            'services.stripe.webhook.secret' => 'whsec_test',
-        ]);
+        $this->configureStripe();
         $this->enableDemo();
         [$paying, $other] = [$this->demo->create(), $this->demo->create()];
 
@@ -214,6 +211,21 @@ class DemoModeTest extends TestCase
         $this->assertSame('PAID', Reservation::sole()->status);
         $this->demo->open($other);
         $this->assertSame('PENDING', Reservation::sole()->status);
+    }
+
+    public function test_sample_reservations_can_be_cancelled_with_a_simulated_refund(): void
+    {
+        $this->enableDemo();
+        $id = $this->login('client');
+        $reservation = Reservation::factory()->paid()->create([
+            'user_id' => auth()->id(),
+            'start_datetime' => now()->addDays(3)->setTime(10, 0),
+        ]);
+
+        $this->withCookie(DemoSandbox::COOKIE, $id)->post("/reservations/{$reservation->id}/cancel")->assertSessionHas('success');
+
+        $this->assertSame('CANCELLED', $reservation->refresh()->status);
+        $this->assertSame('succeeded', $reservation->refund_status);
     }
 
     public function test_nothing_leaves_the_demo(): void
@@ -255,25 +267,14 @@ class DemoModeTest extends TestCase
 
     private function sendPaymentWebhook(string $sandbox): TestResponse
     {
-        $timestamp = time();
-        $payload = json_encode([
-            'id' => 'evt_1',
-            'object' => 'event',
-            'type' => 'payment_intent.succeeded',
-            'data' => ['object' => [
-                'id' => 'pi_1',
-                'object' => 'payment_intent',
-                'status' => 'succeeded',
-                'amount_received' => 2000,
-                'currency' => 'eur',
-                'metadata' => ['demo_sandbox' => $sandbox],
-            ]],
+        return $this->sendWebhook('payment_intent.succeeded', [
+            'id' => 'pi_1',
+            'object' => 'payment_intent',
+            'status' => 'succeeded',
+            'amount_received' => 2000,
+            'currency' => 'eur',
+            'metadata' => ['demo_sandbox' => $sandbox],
         ]);
-
-        return $this->call('POST', '/webhook/stripe', server: [
-            'CONTENT_TYPE' => 'application/json',
-            'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1=".hash_hmac('sha256', "{$timestamp}.{$payload}", 'whsec_test'),
-        ], content: $payload);
     }
 
     private function login(string $account): string

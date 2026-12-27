@@ -6,17 +6,23 @@ use App\Models\Reservation;
 use App\Models\Space;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Stripe\Exception\ApiErrorException;
 use Stripe\PaymentIntent;
 
 class ReservationPayment
 {
-    public function __construct(private readonly SpaceAvailability $availability) {}
+    public function __construct(
+        private readonly SpaceAvailability $availability,
+        private readonly ReservationRefund $refund,
+    ) {}
 
     /**
      * Mark a reservation as paid from a Stripe payment.
      *
      * Called by both the browser redirect and the webhook, possibly at the same
      * time: the row lock and the unique invoice keep the result identical.
+     *
+     * @throws ApiErrorException when a payment that came too late cannot be refunded
      */
     public function confirm(Reservation $reservation, PaymentIntent $intent): bool
     {
@@ -39,14 +45,15 @@ class ReservationPayment
 
             // Paid too late: accepted only if nobody has taken the places since
             if ($reservation->isExpired() && ! $this->stillFits($reservation)) {
-                $reservation->update(['status' => 'CANCELLED']);
+                $reservation->update(['status' => 'CANCELLED', 'cancelled_at' => now()]);
             }
 
             if ($reservation->status !== 'PENDING') {
-                Log::error('Payment received for a cancelled reservation: refund needed.', [
-                    'reservation_id' => $reservation->id,
-                    'payment_intent_id' => $intent->id,
-                ]);
+                // Never confirmed (paid_at is empty): this payment buys nothing, so give it back.
+                // Otherwise it is a repeated notification of a payment already handled.
+                if ($reservation->paid_at === null && $reservation->refund_status === null) {
+                    $this->refund->refund($reservation);
+                }
 
                 return false;
             }

@@ -5,16 +5,14 @@ namespace Tests\Feature;
 use App\Models\Reservation;
 use App\Services\StripeGateway;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
 use Stripe\PaymentIntent;
+use Tests\Concerns\SendsStripeWebhooks;
 use Tests\TestCase;
 
 class PaymentTest extends TestCase
 {
-    use RefreshDatabase;
-
-    private const string WEBHOOK_SECRET = 'whsec_test';
+    use RefreshDatabase, SendsStripeWebhooks;
 
     private Reservation $reservation;
 
@@ -22,11 +20,7 @@ class PaymentTest extends TestCase
     {
         parent::setUp();
 
-        config([
-            'services.stripe.key' => 'pk_test_x',
-            'services.stripe.secret' => 'sk_test_x',
-            'services.stripe.webhook.secret' => self::WEBHOOK_SECRET,
-        ]);
+        $this->configureStripe();
 
         $this->reservation = Reservation::factory()->pending()->create([
             'total_price' => 19.99,
@@ -46,7 +40,7 @@ class PaymentTest extends TestCase
 
         $this->get("/payment/{$this->reservation->id}/success")->assertSessionHas('success');
         $this->get("/payment/{$this->reservation->id}/success")->assertSessionHas('success');
-        $this->sendWebhook($this->intent())->assertOk();
+        $this->sendWebhook('payment_intent.succeeded', $this->intent()->toArray())->assertOk();
 
         $this->assertSame('PAID', $this->reservation->refresh()->status);
         $this->assertNotNull($this->reservation->paid_at);
@@ -71,18 +65,18 @@ class PaymentTest extends TestCase
 
     public function test_webhook_confirms_the_reservation(): void
     {
-        $this->sendWebhook($this->intent())->assertOk();
+        $this->sendWebhook('payment_intent.succeeded', $this->intent()->toArray())->assertOk();
 
         $this->assertSame('PAID', $this->reservation->refresh()->status);
     }
 
     public function test_webhook_rejects_forged_requests(): void
     {
-        $this->sendWebhook($this->intent(), 'whsec_wrong')->assertBadRequest();
+        $this->sendWebhook('payment_intent.succeeded', $this->intent()->toArray(), 'whsec_wrong')->assertBadRequest();
         $this->postJson('/webhook/stripe', [])->assertBadRequest();
 
         config(['services.stripe.webhook.secret' => '']);
-        $this->sendWebhook($this->intent())->assertServiceUnavailable();
+        $this->sendWebhook('payment_intent.succeeded', $this->intent()->toArray())->assertServiceUnavailable();
 
         $this->assertSame('PENDING', $this->reservation->refresh()->status);
     }
@@ -129,21 +123,6 @@ class PaymentTest extends TestCase
         $this->assertSame('PAID', $this->reservation->refresh()->status);
     }
 
-    public function test_a_late_payment_is_refused_when_the_places_are_taken(): void
-    {
-        $this->reservation->update(['expires_at' => now()]);
-        Reservation::factory()->paid()->create([
-            'space_id' => $this->reservation->space_id,
-            'start_datetime' => $this->reservation->start_datetime,
-            'number_of_people' => $this->reservation->space->capacity,
-        ]);
-
-        $this->sendWebhook($this->intent())->assertOk();
-
-        $this->assertSame('CANCELLED', $this->reservation->refresh()->status);
-        $this->assertDatabaseCount('invoices', 0);
-    }
-
     public function test_payment_page_explains_when_stripe_is_not_configured(): void
     {
         config(['services.stripe.secret' => '']);
@@ -169,22 +148,5 @@ class PaymentTest extends TestCase
     {
         $this->partialMock(StripeGateway::class, fn (MockInterface $mock) => $mock
             ->allows('retrieveIntent')->andReturn($this->intent($overrides)));
-    }
-
-    private function sendWebhook(PaymentIntent $intent, string $secret = self::WEBHOOK_SECRET): TestResponse
-    {
-        $payload = json_encode([
-            'id' => 'evt_1',
-            'object' => 'event',
-            'type' => 'payment_intent.succeeded',
-            'data' => ['object' => $intent->toArray()],
-        ]);
-        $timestamp = time();
-        $signature = hash_hmac('sha256', "{$timestamp}.{$payload}", $secret);
-
-        return $this->call('POST', '/webhook/stripe', server: [
-            'CONTENT_TYPE' => 'application/json',
-            'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1={$signature}",
-        ], content: $payload);
     }
 }

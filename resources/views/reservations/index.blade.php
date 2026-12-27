@@ -69,6 +69,9 @@
                                         </svg>
                                         Annulée
                                     </span>
+                                    @if($reservation->refund_status)
+                                        <p class="mt-1 text-sm text-gray-600">{{ $reservation->refundLabel() }}</p>
+                                    @endif
                                 @endif
 
                                 <div class="mt-4 space-x-2">
@@ -81,7 +84,7 @@
                                         <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="inline-block">
                                             @csrf
                                             <button type="submit" 
-                                                data-confirm="Êtes-vous sûr de vouloir annuler cette réservation ?"
+                                                data-confirm="{{ $reservation->cancellationWarning() }}"
                                                 class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm">
                                                 Annuler
                                             </button>

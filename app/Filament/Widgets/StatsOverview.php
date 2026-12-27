@@ -7,6 +7,7 @@ use App\Models\Space;
 use App\Models\User;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Builder;
 
 class StatsOverview extends BaseWidget
 {
@@ -25,8 +26,7 @@ class StatsOverview extends BaseWidget
             $totalSpaces = Space::count();
             $totalUsers = User::count();
             $totalReservations = Reservation::count();
-            $totalRevenue = Reservation::where('status', 'PAID')
-                ->sum('total_price');
+            $totalRevenue = $this->revenue(Reservation::query());
 
             $stats = [
                 Stat::make('Total Espaces', $totalSpaces),
@@ -38,9 +38,7 @@ class StatsOverview extends BaseWidget
             $ownedSpaceIds = $user->ownedSpaces()->pluck('id');
             $totalSpaces = $user->ownedSpaces()->count();
             $totalReservations = Reservation::whereIn('space_id', $ownedSpaceIds)->count();
-            $totalRevenue = Reservation::whereIn('space_id', $ownedSpaceIds)
-                ->where('status', 'PAID')
-                ->sum('total_price');
+            $totalRevenue = $this->revenue(Reservation::whereIn('space_id', $ownedSpaceIds));
 
             $stats = [
                 Stat::make('Mes Espaces', $totalSpaces),
@@ -50,5 +48,17 @@ class StatsOverview extends BaseWidget
         }
 
         return $stats;
+    }
+
+    /**
+     * Payments received minus refunds: a paid reservation cancelled too late still counts.
+     *
+     * @param  Builder<Reservation>  $reservations
+     */
+    private function revenue(Builder $reservations): float
+    {
+        $paid = $reservations->whereNotNull('paid_at');
+
+        return (float) $paid->sum('total_price') - (float) $paid->sum('refunded_amount');
     }
 }
