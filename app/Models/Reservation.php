@@ -20,6 +20,7 @@ class Reservation extends Model
         'start_datetime',
         'end_datetime',
         'status',
+        'expires_at',
         'stripe_payment_intent_id',
         'total_price',
         'paid_at',
@@ -28,6 +29,7 @@ class Reservation extends Model
     protected $casts = [
         'start_datetime' => 'datetime',
         'end_datetime' => 'datetime',
+        'expires_at' => 'datetime',
         'paid_at' => 'datetime',
         'total_price' => 'decimal:2',
     ];
@@ -65,6 +67,47 @@ class Reservation extends Model
         }
 
         $query->whereRelation('space', 'owner_id', $user->id);
+    }
+
+    /**
+     * Reservations that hold their places: paid, or still waiting for their payment.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function holdingPlaces(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('status', 'PAID')
+            ->orWhere(fn (Builder $query) => $query
+                ->where('status', 'PENDING')
+                ->where(fn (Builder $query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))));
+    }
+
+    /**
+     * Unpaid reservations whose places have been released.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function expired(Builder $query): void
+    {
+        $query->where('status', 'PENDING')->where('expires_at', '<=', now());
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->status === 'PENDING' && $this->expires_at !== null && ! $this->expires_at->isFuture();
+    }
+
+    public function canBePaid(): bool
+    {
+        return $this->status === 'PENDING' && ! $this->isExpired() && ! $this->hasStarted();
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return $this->status !== 'CANCELLED' && ! $this->isExpired() && ! $this->hasStarted();
     }
 
     public function hasStarted(): bool

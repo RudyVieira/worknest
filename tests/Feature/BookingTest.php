@@ -66,6 +66,30 @@ class BookingTest extends TestCase
         $this->book(['number_of_people' => 5])->assertSessionHas('success');
     }
 
+    public function test_unpaid_places_are_released_after_the_payment_delay(): void
+    {
+        $this->book(['number_of_people' => 5]);
+        $reservation = Reservation::sole();
+        $this->assertTrue($reservation->expires_at->equalTo(now()->addMinutes(30)));
+
+        $this->travel(29)->minutes();
+        $this->book(['number_of_people' => 1])->assertSessionHas('error');
+
+        $this->travel(1)->minutes();
+        $this->get("/reservations/{$reservation->id}")->assertOk()->assertSee('Expirée')->assertDontSee('Procéder au paiement');
+        $this->get('/my-reservations')->assertOk()->assertSee('Expirée');
+        $this->get("/payment/{$reservation->id}")->assertSessionHas('error');
+        $this->book(['number_of_people' => 5])->assertSessionHas('success');
+    }
+
+    public function test_a_reservation_cannot_be_paid_once_it_starts(): void
+    {
+        $this->travelTo('2026-03-02 09:50:00');
+        $this->book(['date' => '2026-03-02', 'start_time' => '10:00', 'end_time' => '12:00']);
+
+        $this->assertSame('10:00', Reservation::sole()->expires_at->format('H:i'));
+    }
+
     public function test_past_reservations_can_no_longer_be_cancelled_or_paid(): void
     {
         $this->book();

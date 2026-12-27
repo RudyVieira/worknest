@@ -26,6 +26,10 @@
                         </svg>
                         Payée et confirmée
                     </span>
+                @elseif($reservation->isExpired())
+                    <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
+                        Expirée, non payée à temps
+                    </span>
                 @elseif($reservation->status === 'PENDING')
                     <span class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
                         <svg class="h-5 w-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -151,15 +155,28 @@
             @endif
 
             <!-- Actions -->
+            @if($reservation->canBePaid() && $reservation->expires_at)
+                <p class="mb-4 text-sm text-gray-600">
+                    Vos places sont gardées jusqu'au {{ $reservation->expires_at->isoFormat('D MMMM à HH:mm') }}. Sans paiement d'ici là, elles seront libérées.
+                </p>
+            @endif
+
             <div class="flex gap-4">
-                @if($reservation->status === 'PENDING' && ! $reservation->hasStarted())
+                @if($reservation->canBePaid())
                     <a href="{{ route('payment.show', $reservation) }}" 
                         class="flex-1 bg-green-600 text-white py-3 px-6 rounded-md hover:bg-green-700 font-semibold text-center">
                         Procéder au paiement
                     </a>
                 @endif
                 
-                @if($reservation->status !== 'CANCELLED' && ! $reservation->hasStarted())
+                @if($reservation->isExpired())
+                    <a href="{{ route('spaces.show', $reservation->space) }}"
+                        class="flex-1 bg-indigo-600 text-white py-3 px-6 rounded-md hover:bg-indigo-700 font-semibold text-center">
+                        Réserver à nouveau cet espace
+                    </a>
+                @endif
+
+                @if($reservation->canBeCancelled())
                     <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="{{ $reservation->status === 'PENDING' ? 'flex-1' : 'w-full' }}">
                         @csrf
                         <button type="submit" 

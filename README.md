@@ -49,6 +49,18 @@ STRIPE_SECRET=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
+### Règles de réservation
+
+| Règle | Valeur | Réglage dans `.env` |
+| --- | --- | --- |
+| Délai pour payer avant que les places soient libérées | 30 minutes | `BOOKING_PAYMENT_DELAY` |
+
+Les places sont libérées dès que le délai est dépassé. La commande `reservations:expire` annule ensuite la réservation et ferme son paiement Stripe. Elle est planifiée chaque minute : hors de la démo, un serveur doit donc faire tourner `php artisan schedule:work`. En développement, lancez-la à la main si besoin :
+
+```bash
+docker compose exec app php artisan reservations:expire
+```
+
 ## Démo en ligne
 
 Avec `DEMO_MODE=true`, l'application devient une démo publique où tout est accessible, sans risque :

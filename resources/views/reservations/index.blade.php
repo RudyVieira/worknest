@@ -51,6 +51,10 @@
                                         </svg>
                                         Payée
                                     </span>
+                                @elseif($reservation->isExpired())
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
+                                        Expirée
+                                    </span>
                                 @elseif($reservation->status === 'PENDING')
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
                                         <svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -73,7 +77,7 @@
                                         Détails
                                     </a>
                                     
-                                    @if($reservation->status !== 'CANCELLED' && ! $reservation->hasStarted())
+                                    @if($reservation->canBeCancelled())
                                         <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="inline-block">
                                             @csrf
                                             <button type="submit" 

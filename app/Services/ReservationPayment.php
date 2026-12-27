@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Models\Reservation;
+use App\Models\Space;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Stripe\PaymentIntent;
 
 class ReservationPayment
 {
+    public function __construct(private readonly SpaceAvailability $availability) {}
+
     /**
      * Mark a reservation as paid from a Stripe payment.
      *
@@ -34,6 +37,11 @@ class ReservationPayment
                 return true;
             }
 
+            // Paid too late: accepted only if nobody has taken the places since
+            if ($reservation->isExpired() && ! $this->stillFits($reservation)) {
+                $reservation->update(['status' => 'CANCELLED']);
+            }
+
             if ($reservation->status !== 'PENDING') {
                 Log::error('Payment received for a cancelled reservation: refund needed.', [
                     'reservation_id' => $reservation->id,
@@ -56,6 +64,18 @@ class ReservationPayment
 
             return true;
         });
+    }
+
+    private function stillFits(Reservation $reservation): bool
+    {
+        // Same lock as a new booking, so that both cannot take the last places
+        $space = Space::lockForUpdate()->findOrFail($reservation->space_id);
+
+        return $reservation->number_of_people <= $this->availability->remainingCapacity(
+            $space,
+            $reservation->start_datetime,
+            $reservation->end_datetime,
+        );
     }
 
     private function matches(Reservation $reservation, PaymentIntent $intent): bool
