@@ -22,7 +22,7 @@ class StatsOverview extends BaseWidget
             $totalSpaces = Space::count();
             $totalUsers = User::count();
             $totalReservations = Reservation::count();
-            $totalRevenue = Reservation::whereIn('status', ['CONFIRMED', 'COMPLETED'])
+            $totalRevenue = Reservation::where('status', 'PAID')
                 ->sum('total_price');
 
             $stats = [
@@ -36,7 +36,7 @@ class StatsOverview extends BaseWidget
             $totalSpaces = $user->ownedSpaces()->count();
             $totalReservations = Reservation::whereIn('space_id', $ownedSpaceIds)->count();
             $totalRevenue = Reservation::whereIn('space_id', $ownedSpaceIds)
-                ->whereIn('status', ['CONFIRMED', 'COMPLETED'])
+                ->where('status', 'PAID')
                 ->sum('total_price');
 
             $stats = [

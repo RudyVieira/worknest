@@ -3,30 +3,17 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rules\Password;
+use Stripe\StripeClient;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * The policy mappings for the application.
-     *
-     * @var array<class-string, class-string>
-     */
-    protected $policies = [
-        \App\Models\Space::class => \App\Policies\SpacePolicy::class,
-        \App\Models\User::class => \App\Policies\UserPolicy::class,
-        \App\Models\EquipmentType::class => \App\Policies\EquipmentTypePolicy::class,
-        \App\Models\Reservation::class => \App\Policies\ReservationPolicy::class,
-        \App\Models\Invoice::class => \App\Policies\InvoicePolicy::class,
-    ];
-
     /**
      * Register any application services.
      */
     public function register(): void
     {
-        //
+        $this->app->bind(StripeClient::class, fn () => new StripeClient(config('services.stripe.secret')));
     }
 
     /**
@@ -34,11 +21,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Schema::defaultStringLength(191);
-        
-        // Register policies
-        foreach ($this->policies as $model => $policy) {
-            Gate::policy($model, $policy);
-        }
+        Password::defaults(fn () => $this->app->isProduction()
+            ? Password::min(10)->letters()->numbers()->uncompromised()
+            : Password::min(8));
     }
 }

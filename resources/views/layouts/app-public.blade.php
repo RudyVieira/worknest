@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
     <title>@yield('title', 'WorkNest - Réservation d\'espaces')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
@@ -72,6 +73,14 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
             <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-sm relative" role="alert">
                 <span class="block sm:inline">{{ session('error') }}</span>
+            </div>
+        </div>
+    @endif
+
+    @if(session('info'))
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+            <div class="bg-blue-100 border border-blue-400 text-blue-700 px-4 py-3 rounded-sm relative" role="status">
+                <span class="block sm:inline">{{ session('info') }}</span>
             </div>
         </div>
     @endif

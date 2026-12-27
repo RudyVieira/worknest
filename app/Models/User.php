@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Panel;
 
 class User extends Authenticatable implements FilamentUser
 {
@@ -64,7 +63,7 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->status === 'ACTIVE' && ($this->hasRole('admin') || $this->hasRole('owner'));
+        return $this->isActive() && $this->hasAnyRole(['admin', 'owner']);
     }
 
     /**
@@ -97,5 +96,28 @@ class User extends Authenticatable implements FilamentUser
     public function activityLogs()
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    /**
+     * Determine if the account is allowed to sign in.
+     */
+    public function isActive(): bool
+    {
+        return $this->status === 'ACTIVE';
+    }
+
+    /**
+     * Accounts linked to spaces, reservations or invoices must be kept for accounting.
+     */
+    public function canBeDeleted(): bool
+    {
+        return $this->ownedSpaces()->doesntExist()
+            && $this->reservations()->doesntExist()
+            && $this->invoices()->doesntExist();
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(fn (User $user) => $user->activityLogs()->update(['user_id' => null]));
     }
 }

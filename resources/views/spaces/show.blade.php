@@ -94,18 +94,6 @@
                     </div>
                 @endif
 
-                @if(session('error'))
-                    <div class="mb-4 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-sm text-sm">
-                        {{ session('error') }}
-                    </div>
-                @endif
-
-                @if(session('success'))
-                    <div class="mb-4 bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-sm text-sm">
-                        {{ session('success') }}
-                    </div>
-                @endif
-
                 <!-- Day selector -->
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-gray-700 mb-2">Choisir une date</label>
@@ -153,8 +141,8 @@
 
                             @foreach($availableSlots as $slot)
                                 <label class="block">
-                                    <input type="radio" name="start_time" value="{{ substr($slot['start_time'], 0, 5) }}" 
-                                        data-end-time="{{ substr($slot['end_time'], 0, 5) }}"
+                                    <input type="radio" name="start_time" value="{{ $slot['start_time'] }}" 
+                                        data-end-time="{{ $slot['end_time'] }}"
                                         data-base-price="{{ $slot['price'] }}"
                                         data-remaining-capacity="{{ $slot['remaining_capacity'] ?? $space->capacity }}"
                                         required
@@ -162,7 +150,7 @@
                                     <div class="border-2 border-gray-200 rounded-lg p-3 cursor-pointer hover:border-indigo-300 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 transition-all">
                                         <div class="flex justify-between items-center">
                                             <div>
-                                                <div class="font-semibold text-gray-900">{{ substr($slot['start_time'], 0, 5) }} - {{ substr($slot['end_time'], 0, 5) }}</div>
+                                                <div class="font-semibold text-gray-900">{{ $slot['start_time'] }} - {{ $slot['end_time'] }}</div>
                                                 <div class="text-xs text-gray-500">
                                                     {{ $slot['duration'] }} heure(s)
                                                     @if(isset($slot['remaining_capacity']) && $slot['remaining_capacity'] < $space->capacity)
@@ -178,7 +166,7 @@
                                 </label>
                             @endforeach
 
-                            <script>
+                            <script nonce="{{ Vite::cspNonce() }}">
                                 document.addEventListener('DOMContentLoaded', function() {
                                     const form = document.getElementById('booking-form');
                                     const radios = document.querySelectorAll('.slot-radio');
@@ -230,7 +218,6 @@
                                         radio.addEventListener('change', function() {
                                             endTimeInput.value = this.getAttribute('data-end-time');
                                             updatePeopleOptions();
-                                            console.log('Créneau sélectionné:', this.value, '-', endTimeInput.value);
                                         });
                                     });
 
@@ -256,13 +243,6 @@
                                             alert(`Le nombre de personnes (${numberOfPeople}) dépasse la capacité restante (${remainingCapacity}).`);
                                             return false;
                                         }
-                                        
-                                        console.log('Formulaire soumis avec:', {
-                                            date: '{{ $date }}',
-                                            start_time: selectedSlot.value,
-                                            end_time: endTimeInput.value,
-                                            number_of_people: numberOfPeopleSelect.value
-                                        });
                                     });
                                 });
                             </script>

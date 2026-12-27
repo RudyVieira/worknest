@@ -15,6 +15,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class SpaceResource extends Resource
 {
@@ -54,5 +55,10 @@ class SpaceResource extends Resource
             'view' => ViewSpace::route('/{record}'),
             'edit' => EditSpace::route('/{record}/edit'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->visibleInPanelTo(auth()->user());
     }
 }

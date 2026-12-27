@@ -1,8 +1,10 @@
 node_modules
 vendor
+public/build
 .git
 .env
-.env.backup
+.env.*
+!.env.example
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*

@@ -48,6 +48,12 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if (! $user->canBeDeleted()) {
+            return back()->withErrors([
+                'password' => 'Ce compte est lié à des réservations, des factures ou des espaces, qui doivent être conservés. Contactez un administrateur.',
+            ], 'userDeletion');
+        }
+
         Auth::logout();
 
         $user->delete();

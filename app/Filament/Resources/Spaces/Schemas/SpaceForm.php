@@ -21,13 +21,17 @@ class SpaceForm
                     ->schema([
                         TextInput::make('name')
                             ->label('Nom')
+                            ->maxLength(100)
                             ->required(),
                         Textarea::make('description')
                             ->label('Description')
+                            ->maxLength(5000)
                             ->columnSpanFull(),
                         FileUpload::make('image')
                             ->label('Image')
                             ->image()
+                            // image/* laisserait passer le SVG, qui peut contenir du JavaScript
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                             ->imageEditor()
                             ->imageEditorAspectRatios([
                                 '16:9',
@@ -37,31 +41,42 @@ class SpaceForm
                             ->disk('public')
                             ->directory('spaces')
                             ->visibility('public')
-                            ->maxSize(5120) // 5MB
+                            ->maxSize(5120)
                             ->columnSpanFull()
-                            ->helperText('Format acceptés: JPG, PNG. Taille maximale: 5MB'),
+                            ->helperText('Formats acceptés : JPG, PNG, WebP. Taille maximale : 5 Mo'),
                         TextInput::make('address')
                             ->label('Adresse')
+                            ->maxLength(255)
                             ->columnSpanFull(),
                         TextInput::make('latitude')
                             ->label('Latitude')
                             ->required()
-                            ->numeric(),
+                            ->numeric()
+                            ->minValue(-90)
+                            ->maxValue(90),
                         TextInput::make('longitude')
                             ->label('Longitude')
                             ->required()
-                            ->numeric(),
+                            ->numeric()
+                            ->minValue(-180)
+                            ->maxValue(180),
                         TextInput::make('capacity')
                             ->label('Capacité')
                             ->required()
-                            ->numeric(),
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(1000),
                         TextInput::make('price_per_hour')
                             ->label('Prix par heure')
                             ->required()
                             ->numeric()
+                            ->minValue(1)
+                            ->maxValue(9999.99)
                             ->prefix('€'),
                         Select::make('owner_id')
                             ->label('Propriétaire')
+                            // Un champ masqué n'est pas enregistré : seul un administrateur change le propriétaire
+                            ->visible(fn (): bool => auth()->user()->can('assign_space_owner'))
                             ->relationship(
                                 name: 'owner',
                                 titleAttribute: 'firstname',
@@ -88,7 +103,7 @@ class SpaceForm
                             ->schema([
                                 Select::make('equipment_type_id')
                                     ->label('Type d\'équipement')
-                                    ->options(EquipmentType::all()->pluck('name', 'id'))
+                                    ->options(fn () => EquipmentType::orderBy('name')->pluck('name', 'id'))
                                     ->required()
                                     ->searchable()
                                     ->distinct()

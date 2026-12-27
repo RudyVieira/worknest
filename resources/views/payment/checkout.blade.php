@@ -132,10 +132,10 @@
 </div>
 
 <!-- Stripe JS -->
-<script src="https://js.stripe.com/v3/"></script>
-<script>
+<script nonce="{{ Vite::cspNonce() }}" src="https://js.stripe.com/v3/"></script>
+<script nonce="{{ Vite::cspNonce() }}">
     // Initialize Stripe
-    const stripe = Stripe('{{ $stripeKey }}');
+    const stripe = Stripe(@js($stripeKey));
     const elements = stripe.elements();
 
     // Create card element
@@ -184,7 +184,7 @@
         spinner.classList.remove('hidden');
 
         // Confirm payment
-        const { error } = await stripe.confirmCardPayment('{{ $clientSecret }}', {
+        const { error } = await stripe.confirmCardPayment(@js($clientSecret), {
             payment_method: {
                 card: cardElement,
                 billing_details: {
@@ -204,7 +204,7 @@
             spinner.classList.add('hidden');
         } else {
             // Payment succeeded, redirect to success page
-            window.location.href = '{{ route('payment.success', $reservation) }}';
+            window.location.href = @js(route('payment.success', $reservation));
         }
     });
 </script>

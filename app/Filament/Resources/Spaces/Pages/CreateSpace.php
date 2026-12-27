@@ -9,6 +9,9 @@ class CreateSpace extends CreateRecord
 {
     protected static string $resource = SpaceResource::class;
 
+    /** @var array<int, array{equipment_type_id: int, quantity: int}> */
+    protected array $cachedEquipments = [];
+
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         // Extraire les équipements avant la création
@@ -25,7 +28,7 @@ class CreateSpace extends CreateRecord
     {
         // Attacher les équipements avec leurs quantités
         $attachData = [];
-        foreach ($this->cachedEquipments ?? [] as $equipment) {
+        foreach ($this->cachedEquipments as $equipment) {
             $attachData[$equipment['equipment_type_id']] = ['quantity' => $equipment['quantity']];
         }
 

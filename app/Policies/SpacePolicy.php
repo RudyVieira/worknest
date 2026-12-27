@@ -4,12 +4,9 @@ namespace App\Policies;
 
 use App\Models\Space;
 use App\Models\User;
-use Illuminate\Auth\Access\HandlesAuthorization;
 
 class SpacePolicy
 {
-    use HandlesAuthorization;
-
     /**
      * Determine whether the user can view any models.
      */
@@ -54,10 +51,11 @@ class SpacePolicy
 
     /**
      * Determine whether the user can delete the model.
+     * Records still referenced elsewhere are kept (foreign keys would reject the deletion).
      */
     public function delete(User $user, Space $space): bool
     {
-        return $user->can('delete_spaces');
+        return $user->can('delete_spaces') && $space->reservations()->doesntExist();
     }
 
     /**
@@ -72,6 +70,31 @@ class SpacePolicy
      * Determine whether the user can permanently delete the model.
      */
     public function forceDelete(User $user, Space $space): bool
+    {
+        return $user->can('delete_spaces');
+    }
+
+    /**
+     * Determine whether the user can use bulk deletion. Filament allows any
+     * ability missing from a policy, so bulk abilities must be declared.
+     */
+    public function deleteAny(User $user): bool
+    {
+        return $user->can('delete_spaces');
+    }
+
+    /**
+     * Determine whether the user can restore models in bulk.
+     */
+    public function restoreAny(User $user): bool
+    {
+        return $user->can('delete_spaces');
+    }
+
+    /**
+     * Determine whether the user can permanently delete models in bulk.
+     */
+    public function forceDeleteAny(User $user): bool
     {
         return $user->can('delete_spaces');
     }

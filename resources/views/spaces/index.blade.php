@@ -14,13 +14,13 @@
         <form method="GET" action="{{ route('spaces.index') }}" class="flex gap-4">
             <div class="flex-1">
                 <label for="search" class="block text-sm font-medium text-gray-700">Rechercher</label>
-                <input type="text" name="search" id="search" value="{{ request('search') }}" 
+                <input type="text" name="search" id="search" value="{{ $search }}" 
                     placeholder="Nom ou description..." 
                     class="mt-1 block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500">
             </div>
             <div class="w-48">
                 <label for="capacity" class="block text-sm font-medium text-gray-700">Capacité minimum</label>
-                <input type="number" name="capacity" id="capacity" value="{{ request('capacity') }}" 
+                <input type="number" name="capacity" id="capacity" value="{{ $capacity }}" 
                     min="1" placeholder="Ex: 10"
                     class="mt-1 block w-full rounded-md border-gray-300 shadow-xs focus:border-indigo-500 focus:ring-indigo-500">
             </div>
@@ -33,10 +33,10 @@
     </div>
 
     <!-- Map Section -->
-    @if($allSpaces->count() > 0)
+    @if($markers->isNotEmpty())
         <div class="bg-white p-4 rounded-lg shadow-sm mb-8">
             <h2 class="text-xl font-semibold text-gray-900 mb-4">Carte des espaces</h2>
-            <div id="map" style="height: 500px; width: 100%;"></div>
+            <div id="map" class="h-[500px] w-full" data-markers="{{ $markers->toJson() }}"></div>
         </div>
     @endif
 
@@ -112,9 +112,6 @@
 </div>
 
 @push('styles')
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
-    crossorigin=""/>
 <style>
     .leaflet-popup-content {
         margin: 13px 19px;
@@ -131,7 +128,7 @@
         color: #4B5563;
         margin: 4px 0;
     }
-    .space-popup a {
+    .leaflet-container .space-popup a {
         display: inline-block;
         margin-top: 8px;
         padding: 6px 12px;
@@ -149,48 +146,6 @@
 @endpush
 
 @push('scripts')
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
-    crossorigin=""></script>
-<script>
-    @if($allSpaces->count() > 0)
-    document.addEventListener('DOMContentLoaded', function() {
-        // Initialize map - center on France by default
-        var map = L.map('map').setView([46.603354, 1.888334], 6);
-        
-        // Add OpenStreetMap tiles
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-            maxZoom: 19
-        }).addTo(map);
-        
-        var markers = [];
-        
-        // Add markers for each space
-        @foreach($allSpaces as $space)
-            @if($space->latitude && $space->longitude)
-                var marker = L.marker([{{ $space->latitude }}, {{ $space->longitude }}])
-                    .addTo(map)
-                    .bindPopup(`
-                        <div class="space-popup">
-                            <h3>{{ addslashes($space->name) }}</h3>
-                            <p><strong>Adresse:</strong> {{ addslashes($space->address) }}</p>
-                            <p><strong>Prix:</strong> {{ number_format($space->price_per_hour, 2) }}€/heure</p>
-                            <p><strong>Capacité:</strong> {{ $space->capacity }} personnes</p>
-                            <a href="{{ route('spaces.show', $space) }}">Voir les disponibilités</a>
-                        </div>
-                    `);
-                markers.push(marker);
-            @endif
-        @endforeach
-        
-        // Fit map to show all markers
-        if (markers.length > 0) {
-            var group = new L.featureGroup(markers);
-            map.fitBounds(group.getBounds().pad(0.1));
-        }
-    });
-    @endif
-</script>
+    @vite('resources/js/map.js')
 @endpush
 @endsection

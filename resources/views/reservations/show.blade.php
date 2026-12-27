@@ -163,7 +163,7 @@
                     <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="{{ $reservation->status === 'PENDING' ? 'flex-1' : 'w-full' }}">
                         @csrf
                         <button type="submit" 
-                            onclick="return confirm('Êtes-vous sûr de vouloir annuler cette réservation ?')"
+                            data-confirm="Êtes-vous sûr de vouloir annuler cette réservation ?"
                             class="w-full bg-red-600 text-white py-3 px-6 rounded-md hover:bg-red-700 font-semibold">
                             Annuler la réservation
                         </button>

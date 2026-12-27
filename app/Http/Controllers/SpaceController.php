@@ -2,306 +2,167 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Space;
 use App\Models\Reservation;
+use App\Models\Space;
+use App\Services\ReservationPayment;
+use App\Services\SpaceAvailability;
+use App\Services\StripeGateway;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Number;
+use Illuminate\View\View;
+use Stripe\Exception\ApiErrorException;
+use Stripe\PaymentIntent;
 use Zap\Enums\ScheduleTypes;
-use Carbon\Carbon;
 
 class SpaceController extends Controller
 {
+    public function __construct(private readonly SpaceAvailability $availability) {}
+
     /**
      * Display a listing of available spaces.
      */
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        $query = Space::with('owner', 'equipmentTypes')
-            ->where('status', 'AVAILABLE');
+        // Invalid filters are ignored: this is a public page, often reached from a link
+        $filters = Validator::make($request->query(), [
+            'search' => ['nullable', 'string', 'max:100'],
+            'capacity' => ['nullable', 'integer', 'min:1'],
+        ])->valid();
 
-        // Search filter
-        if ($request->has('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'LIKE', "%{$search}%")
-                    ->orWhere('description', 'LIKE', "%{$search}%");
-            });
-        }
+        $search = $filters['search'] ?? null;
+        $capacity = $filters['capacity'] ?? null;
 
-        // Capacity filter
-        if ($request->has('capacity') && is_numeric($request->input('capacity'))) {
-            $query->where('capacity', '>=', $request->input('capacity'));
-        }
-
-        $spaces = $query->paginate(9);
-        
-        // Get all spaces for map (without pagination)
-        $allSpaces = Space::with('owner', 'equipmentTypes')
+        $spaces = Space::with('equipmentTypes')
             ->where('status', 'AVAILABLE')
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude')
-            ->get();
+            ->when($search, fn ($query) => $query->whereAny(['name', 'description', 'address'], 'like', "%{$search}%"))
+            ->when($capacity, fn ($query) => $query->where('capacity', '>=', $capacity))
+            ->paginate(9)
+            ->withQueryString();
 
-        return view('spaces.index', compact('spaces', 'allSpaces'));
+        $markers = Space::where('status', 'AVAILABLE')
+            ->get(['id', 'name', 'address', 'latitude', 'longitude', 'price_per_hour', 'capacity'])
+            ->map(fn (Space $space): array => [
+                'name' => $space->name,
+                'address' => $space->address,
+                'latitude' => (float) $space->latitude,
+                'longitude' => (float) $space->longitude,
+                'price' => Number::currency((float) $space->price_per_hour, 'EUR', app()->getLocale()),
+                'capacity' => $space->capacity,
+                'url' => route('spaces.show', $space),
+            ]);
+
+        return view('spaces.index', compact('spaces', 'markers', 'search', 'capacity'));
     }
 
     /**
-     * Display the specified space with availability calendar.
+     * Display the specified space with its availability calendar.
      */
-    public function show(Space $space)
+    public function show(Request $request, Space $space): View
     {
+        abort_unless($space->status === 'AVAILABLE' || $request->user()?->can('view', $space), 404);
+
         $space->load('owner', 'equipmentTypes');
 
-        // Get the date from request or use today
-        $date = request('date', now()->toDateString());
-        $carbonDate = Carbon::parse($date);
+        $date = $this->requestedDate($request);
+        $availableSlots = $this->availability->slots($space, $date);
 
-        // Get available slots for the selected date
-        $availableSlots = $this->getAvailableSlotsForDate($space, $carbonDate);
+        $nextDays = collect(range(0, 6))->map(function (int $offset) use ($space): array {
+            $day = today()->addDays($offset);
 
-        // Get next 7 days for calendar navigation
-        $nextDays = collect();
-        for ($i = 0; $i < 7; $i++) {
-            $day = now()->addDays($i);
-            $nextDays->push([
+            return [
                 'date' => $day->toDateString(),
                 'day_name' => $day->isoFormat('ddd'),
                 'day_number' => $day->day,
-                'has_availability' => $this->hasAvailability($space, $day),
-            ]);
-        }
+                'has_availability' => $this->availability->isOpenOn($space, $day),
+            ];
+        });
 
-        return view('spaces.show', compact('space', 'availableSlots', 'date', 'nextDays'));
-    }
-
-    /**
-     * Get available slots for a specific date.
-     */
-    private function getAvailableSlotsForDate(Space $space, Carbon $date): array
-    {
-        $slots = [];
-
-        // Get availability schedule
-        $availabilitySchedule = $space->schedules()
-            ->where('schedule_type', ScheduleTypes::AVAILABILITY)
-            ->where('is_active', true)
-            ->where('start_date', '<=', $date->toDateString())
-            ->where(function ($query) use ($date) {
-                $query->whereNull('end_date')
-                    ->orWhere('end_date', '>=', $date->toDateString());
-            })
-            ->first();
-
-        if (!$availabilitySchedule) {
-            return $slots;
-        }
-
-        // Get all available periods for this date
-        $periods = $availabilitySchedule->periods()
-            ->where('date', $date->toDateString())
-            ->where('is_available', true)
-            ->orderBy('start_time')
-            ->get();
-
-        // Check capacity for each slot
-        foreach ($periods as $period) {
-            // Get all overlapping reservations for this time slot
-            $overlappingReservations = Reservation::where('space_id', $space->id)
-                ->where('status', '!=', 'CANCELLED')
-                ->where(function ($query) use ($date, $period) {
-                    $startDateTime = $date->toDateString() . ' ' . $period->start_time;
-                    $endDateTime = $date->toDateString() . ' ' . $period->end_time;
-                    $query->where(function ($q) use ($startDateTime, $endDateTime) {
-                        $q->where('start_datetime', '<', $endDateTime)
-                            ->where('end_datetime', '>', $startDateTime);
-                    });
-                })
-                ->sum('number_of_people');
-
-            // Calculate remaining capacity
-            $remainingCapacity = $space->capacity - $overlappingReservations;
-
-            // Only show slot if there's capacity remaining
-            if ($remainingCapacity > 0) {
-                $startTime = Carbon::parse($period->start_time);
-                $endTime = Carbon::parse($period->end_time);
-                $hours = $endTime->diffInHours($startTime, true);
-
-                $slots[] = [
-                    'start_time' => $period->start_time,
-                    'end_time' => $period->end_time,
-                    'duration' => $hours,
-                    'price' => round($space->price_per_hour * $hours, 2),
-                    'remaining_capacity' => $remainingCapacity,
-                ];
-            }
-        }
-
-        return $slots;
-    }
-
-    /**
-     * Check if space has availability for a specific date.
-     */
-    private function hasAvailability(Space $space, Carbon $date): bool
-    {
-        return $space->schedules()
-            ->where('schedule_type', ScheduleTypes::AVAILABILITY)
-            ->where('is_active', true)
-            ->where('start_date', '<=', $date->toDateString())
-            ->where(function ($query) use ($date) {
-                $query->whereNull('end_date')
-                    ->orWhere('end_date', '>=', $date->toDateString());
-            })
-            ->whereHas('periods', function ($query) use ($date) {
-                $query->where('date', $date->toDateString())
-                    ->where('is_available', true);
-            })
-            ->exists();
+        return view('spaces.show', [
+            'space' => $space,
+            'availableSlots' => $availableSlots,
+            'date' => $date->toDateString(),
+            'nextDays' => $nextDays,
+        ]);
     }
 
     /**
      * Store a new reservation (booking).
      */
-    public function book(Request $request, Space $space)
+    public function book(Request $request, Space $space): RedirectResponse
     {
         $validated = $request->validate([
-            'date' => 'required|date|after_or_equal:today',
-            'start_time' => 'required|date_format:H:i',
-            'end_time' => 'required|date_format:H:i|after:start_time',
-            'number_of_people' => 'required|integer|min:1|max:' . $space->capacity,
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+            'number_of_people' => ['required', 'integer', 'min:1', 'max:'.$space->capacity],
         ]);
 
-        // Verify the user is authenticated
-        if (!auth()->check()) {
-            return redirect()->route('login')->with('error', 'Vous devez être connecté pour réserver.');
-        }
-
-        // Verify space is available
         if ($space->status !== 'AVAILABLE') {
             return back()->with('error', 'Cet espace n\'est pas disponible pour le moment.');
         }
 
-        // Check availability
-        $availabilityCheck = $this->checkSlotAvailability(
-            $space,
-            $validated['date'],
-            $validated['start_time'],
-            $validated['end_time'],
-            $validated['number_of_people']
-        );
+        $start = Carbon::parse("{$validated['date']} {$validated['start_time']}");
+        $end = Carbon::parse("{$validated['date']} {$validated['end_time']}");
 
-        if (!$availabilityCheck['available']) {
-            return back()->with('error', $availabilityCheck['message']);
+        if ($start->isPast() || ! $this->availability->hasSlot($space, $start, $end)) {
+            return back()->with('error', 'Ce créneau n\'est pas disponible.');
         }
 
-        // Create or get appointment schedule
-        $appointmentSchedule = $space->schedules()->firstOrCreate([
-            'schedule_type' => ScheduleTypes::APPOINTMENT,
-            'start_date' => $validated['date'],
-        ], [
-            'name' => 'Réservations',
-            'description' => 'Créneaux réservés',
-            'is_active' => true,
-        ]);
+        $people = (int) $validated['number_of_people'];
 
-        // Calculate price
-        $startDateTime = Carbon::parse($validated['date'] . ' ' . $validated['start_time']);
-        $endDateTime = Carbon::parse($validated['date'] . ' ' . $validated['end_time']);
-        $hours = $endDateTime->diffInHours($startDateTime, true);
-        // Price is multiplied by the number of people
-        $totalPrice = round($space->price_per_hour * $hours * $validated['number_of_people'], 2);
+        $reservation = DB::transaction(function () use ($space, $start, $end, $people): ?Reservation {
+            // Locks the space so that two simultaneous bookings cannot exceed its capacity
+            Space::whereKey($space->id)->lockForUpdate()->first();
 
-        // Create the appointment period
-        $period = $appointmentSchedule->periods()->create([
-            'date' => $validated['date'],
-            'start_time' => $validated['start_time'],
-            'end_time' => $validated['end_time'],
-            'is_available' => false,
-            'metadata' => [
+            if ($people > $this->availability->remainingCapacity($space, $start, $end)) {
+                return null;
+            }
+
+            $totalPrice = round($space->price_per_hour * $start->diffInHours($end) * $people, 2);
+
+            $period = $space->schedules()->firstOrCreate([
+                'schedule_type' => ScheduleTypes::APPOINTMENT,
+                'start_date' => $start->toDateString(),
+            ], [
+                'name' => 'Réservations',
+                'description' => 'Créneaux réservés',
+                'is_active' => true,
+            ])->periods()->create([
+                'date' => $start->toDateString(),
+                'start_time' => $start->format('H:i'),
+                'end_time' => $end->format('H:i'),
+                'is_available' => false,
+                'metadata' => ['user_id' => auth()->id(), 'price' => $totalPrice],
+            ]);
+
+            return Reservation::create([
                 'user_id' => auth()->id(),
-                'price' => $totalPrice,
-            ],
-        ]);
+                'space_id' => $space->id,
+                'number_of_people' => $people,
+                'zap_appointment_id' => $period->id,
+                'start_datetime' => $start,
+                'end_datetime' => $end,
+                'status' => 'PENDING',
+                'total_price' => $totalPrice,
+            ]);
+        });
 
-        // Create the reservation
-        $reservation = Reservation::create([
-            'user_id' => auth()->id(),
-            'space_id' => $space->id,
-            'number_of_people' => $validated['number_of_people'],
-            'zap_appointment_id' => $period->id,
-            'start_datetime' => $startDateTime,
-            'end_datetime' => $endDateTime,
-            'status' => 'PENDING',
-            'total_price' => $totalPrice,
-        ]);
+        if (! $reservation) {
+            return back()->with('error', 'Ce créneau n\'a plus assez de places disponibles.');
+        }
 
         return redirect()->route('payment.show', $reservation)
             ->with('success', 'Réservation créée ! Procédez au paiement pour confirmer.');
     }
 
     /**
-     * Check if a specific slot is available with the requested number of people.
-     */
-    private function checkSlotAvailability(Space $space, string $date, string $startTime, string $endTime, int $numberOfPeople): array
-    {
-        // Check availability schedule exists
-        $hasAvailability = $space->schedules()
-            ->where('schedule_type', ScheduleTypes::AVAILABILITY)
-            ->where('is_active', true)
-            ->where('start_date', '<=', $date)
-            ->where(function ($query) use ($date) {
-                $query->whereNull('end_date')
-                    ->orWhere('end_date', '>=', $date);
-            })
-            ->whereHas('periods', function ($query) use ($date, $startTime, $endTime) {
-                $query->where('date', $date)
-                    ->where('start_time', '<=', $startTime)
-                    ->where('end_time', '>=', $endTime)
-                    ->where('is_available', true);
-            })
-            ->exists();
-
-        if (!$hasAvailability) {
-            return [
-                'available' => false,
-                'message' => 'Ce créneau n\'est pas disponible.'
-            ];
-        }
-
-        // Get all overlapping reservations for this time slot
-        $overlappingReservations = Reservation::where('space_id', $space->id)
-            ->where('status', '!=', 'CANCELLED')
-            ->where(function ($query) use ($date, $startTime, $endTime) {
-                $startDateTime = $date . ' ' . $startTime;
-                $endDateTime = $date . ' ' . $endTime;
-                $query->where(function ($q) use ($startDateTime, $endDateTime) {
-                    $q->where('start_datetime', '<', $endDateTime)
-                        ->where('end_datetime', '>', $startDateTime);
-                });
-            })
-            ->sum('number_of_people');
-
-        // Check if adding this reservation would exceed capacity
-        $remainingCapacity = $space->capacity - $overlappingReservations;
-        
-        if ($numberOfPeople > $remainingCapacity) {
-            return [
-                'available' => false,
-                'message' => "Ce créneau n'a plus assez de place disponible. Capacité restante: {$remainingCapacity} personne(s)."
-            ];
-        }
-
-        return [
-            'available' => true,
-            'message' => 'Créneau disponible',
-            'remaining_capacity' => $remainingCapacity
-        ];
-    }
-
-    /**
      * Show user's reservations.
      */
-    public function myReservations()
+    public function myReservations(): View
     {
         $reservations = Reservation::with(['space', 'invoice'])
             ->where('user_id', auth()->id())
@@ -314,12 +175,13 @@ class SpaceController extends Controller
     /**
      * Show a specific reservation.
      */
-    public function showReservation(Reservation $reservation)
+    public function showReservation(Request $request, Reservation $reservation): View
     {
-        // Check authorization
-        if ($reservation->user_id !== auth()->id() && !auth()->user()->hasRole('admin')) {
-            abort(403, 'Non autorisé');
-        }
+        abort_unless(
+            $reservation->user_id === $request->user()->id || $request->user()->can('view', $reservation),
+            403,
+            'Non autorisé',
+        );
 
         $reservation->load(['space', 'user', 'invoice']);
 
@@ -329,25 +191,47 @@ class SpaceController extends Controller
     /**
      * Cancel a reservation.
      */
-    public function cancelReservation(Reservation $reservation)
+    public function cancelReservation(Reservation $reservation, StripeGateway $stripe, ReservationPayment $payment): RedirectResponse
     {
-        // Check authorization
-        if ($reservation->user_id !== auth()->id()) {
-            abort(403, 'Non autorisé');
-        }
+        abort_unless($reservation->user_id === auth()->id(), 403, 'Non autorisé');
 
         if ($reservation->status === 'CANCELLED') {
             return back()->with('error', 'Cette réservation est déjà annulée.');
         }
 
-        // Update reservation
-        $reservation->update(['status' => 'CANCELLED']);
+        // Close the pending payment first, so that a cancelled reservation can no longer be paid
+        if ($reservation->status === 'PENDING' && $reservation->stripe_payment_intent_id && $stripe->isConfigured()) {
+            try {
+                $intent = $stripe->retrieveIntent($reservation->stripe_payment_intent_id);
 
-        // Free up the period
-        if ($reservation->zapAppointment) {
-            $reservation->zapAppointment->update(['is_available' => true]);
+                if ($intent->status === PaymentIntent::STATUS_SUCCEEDED) {
+                    $payment->confirm($reservation, $intent);
+
+                    return back()->with('error', 'Le paiement de cette réservation vient d\'aboutir. Elle est maintenant confirmée.');
+                }
+
+                if ($intent->status !== PaymentIntent::STATUS_CANCELED) {
+                    $stripe->cancelIntent($intent->id);
+                }
+            } catch (ApiErrorException $e) {
+                report($e);
+
+                return back()->with('error', 'La réservation n\'a pas pu être annulée. Veuillez réessayer plus tard.');
+            }
         }
 
+        $reservation->update(['status' => 'CANCELLED']);
+        $reservation->zapAppointment?->update(['is_available' => true]);
+
         return back()->with('success', 'Réservation annulée avec succès.');
+    }
+
+    private function requestedDate(Request $request): Carbon
+    {
+        $valid = Validator::make($request->query(), [
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before:+1 year'],
+        ])->passes();
+
+        return $valid ? Carbon::parse($request->query('date')) : today();
     }
 }

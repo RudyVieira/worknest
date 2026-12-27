@@ -18,8 +18,9 @@ cp .env.docker .env
 # 2. Construire et démarrer les conteneurs
 docker compose up -d --build
 
-# 3. Dépendances PHP, base de données et données d'exemple, lien vers les images
+# 3. Dépendances PHP, clé de chiffrement, base de données d'exemple, lien vers les images
 docker compose exec app composer install
+docker compose exec app php artisan key:generate
 docker compose exec app php artisan migrate --seed
 docker compose exec app php artisan storage:link
 ```
@@ -72,6 +73,8 @@ docker compose down                                       # arrêter
 docker compose down -v                                    # arrêter et EFFACER la base de données
 ```
 
+Les ports ne sont accessibles que depuis votre machine.
+
 Les tests utilisent une base SQLite en mémoire et refusent de démarrer sur une autre base.
 
 ## Dépannage
@@ -84,4 +87,4 @@ Les tests utilisent une base SQLite en mémoire et refusent de démarrer sur une
 
 **`vendor/autoload.php` introuvable.** L'installation des dépendances PHP a été interrompue. Relancez `docker compose exec app composer install`.
 
-**Un port est déjà utilisé.** Modifiez le premier nombre de la ligne `ports` concernée dans `docker-compose.yml` (par exemple `"8080:80"`).
+**Un port est déjà utilisé.** Modifiez le premier nombre de la ligne `ports` concernée dans `docker-compose.yml` (par exemple `"127.0.0.1:8080:80"`).
