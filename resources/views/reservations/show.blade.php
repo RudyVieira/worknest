@@ -118,6 +118,19 @@
                                 </dd>
                             </div>
                         @endif
+                        @if($reservation->refund_status)
+                            <div>
+                                <dt class="text-sm font-medium text-gray-500 mb-1">{{ $reservation->refundLabel() }}</dt>
+                                <dd class="text-lg font-semibold text-gray-900">
+                                    {{ number_format($reservation->total_price, 2, ',', ' ') }} €
+                                </dd>
+                                @if(in_array($reservation->refund_status, ['failed', 'canceled']))
+                                    <dd class="text-sm text-red-700">Votre banque a refusé le remboursement. Contactez-nous.</dd>
+                                @else
+                                    <dd class="text-sm text-gray-600">Comptez 5 à 10 jours pour le voir sur votre compte.</dd>
+                                @endif
+                            </div>
+                        @endif
                         @if($reservation->stripe_payment_intent_id)
                             <div>
                                 <dt class="text-sm font-medium text-gray-500 mb-1">ID de transaction</dt>
@@ -161,6 +174,16 @@
                 </p>
             @endif
 
+            @if($reservation->status === 'PAID' && $reservation->canBeCancelled())
+                <p class="mb-4 text-sm text-gray-600">
+                    @if($reservation->isRefundable())
+                        Annulation gratuite jusqu'au {{ $reservation->refundDeadline()->isoFormat('D MMMM à HH:mm') }}. Ensuite, la réservation n'est plus remboursée.
+                    @else
+                        La réservation commence dans moins de {{ config('booking.refund_hours') }} h : vous pouvez l'annuler, mais elle ne sera pas remboursée.
+                    @endif
+                </p>
+            @endif
+
             <div class="flex gap-4">
                 @if($reservation->canBePaid())
                     <a href="{{ route('payment.show', $reservation) }}" 
@@ -180,7 +203,7 @@
                     <form method="POST" action="{{ route('reservations.cancel', $reservation) }}" class="{{ $reservation->status === 'PENDING' ? 'flex-1' : 'w-full' }}">
                         @csrf
                         <button type="submit" 
-                            data-confirm="Êtes-vous sûr de vouloir annuler cette réservation ?"
+                            data-confirm="{{ $reservation->cancellationWarning() }}"
                             class="w-full bg-red-600 text-white py-3 px-6 rounded-md hover:bg-red-700 font-semibold">
                             Annuler la réservation
                         </button>

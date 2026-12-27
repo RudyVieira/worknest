@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,10 @@ class Reservation extends Model
         'stripe_payment_intent_id',
         'total_price',
         'paid_at',
+        'cancelled_at',
+        'stripe_refund_id',
+        'refund_status',
+        'refunded_amount',
     ];
 
     protected $casts = [
@@ -31,6 +36,8 @@ class Reservation extends Model
         'end_datetime' => 'datetime',
         'expires_at' => 'datetime',
         'paid_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'refunded_amount' => 'decimal:2',
         'total_price' => 'decimal:2',
     ];
 
@@ -108,6 +115,41 @@ class Reservation extends Model
     public function canBeCancelled(): bool
     {
         return $this->status !== 'CANCELLED' && ! $this->isExpired() && ! $this->hasStarted();
+    }
+
+    /**
+     * Last moment to cancel a paid reservation and get a full refund.
+     */
+    public function refundDeadline(): CarbonInterface
+    {
+        return $this->start_datetime->copy()->subHours(config('booking.refund_hours'));
+    }
+
+    public function isRefundable(): bool
+    {
+        return $this->status === 'PAID' && ! $this->refundDeadline()->isPast();
+    }
+
+    /**
+     * Question asked to the customer before cancelling.
+     */
+    public function cancellationWarning(): string
+    {
+        return 'Voulez-vous vraiment annuler cette réservation ? '.match (true) {
+            $this->status !== 'PAID' => '',
+            $this->isRefundable() => 'Elle vous sera intégralement remboursée.',
+            default => 'Il est trop tard pour un remboursement : son montant ne vous sera pas rendu.',
+        };
+    }
+
+    public function refundLabel(): ?string
+    {
+        return match ($this->refund_status) {
+            null => null,
+            'succeeded' => 'Remboursée',
+            'failed', 'canceled' => 'Remboursement échoué',
+            default => 'Remboursement en cours',
+        };
     }
 
     public function hasStarted(): bool

@@ -58,6 +58,16 @@ class BookingsTable
                         default => $state,
                     })
                     ->sortable(),
+                TextColumn::make('refund_status')
+                    ->label('Remboursement')
+                    ->badge()
+                    ->placeholder('-')
+                    ->formatStateUsing(fn (Reservation $record): ?string => $record->refundLabel())
+                    ->color(fn (string $state): string => match ($state) {
+                        'succeeded' => 'success',
+                        'failed', 'canceled' => 'danger',
+                        default => 'warning',
+                    }),
                 TextColumn::make('paid_at')
                     ->label('Payé le')
                     ->dateTime('d/m/Y H:i')

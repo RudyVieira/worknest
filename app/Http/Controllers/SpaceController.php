@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\RefundUnavailable;
 use App\Models\Reservation;
 use App\Models\Space;
 use App\Services\ReservationCancellation;
@@ -208,6 +209,10 @@ class SpaceController extends Controller
             report($e);
 
             return back()->with('error', 'La réservation n\'a pas pu être annulée. Veuillez réessayer plus tard.');
+        } catch (RefundUnavailable $e) {
+            report($e);
+
+            return back()->with('error', 'Cette réservation ne peut pas être remboursée automatiquement. Contactez-nous pour l\'annuler.');
         }
 
         if (! $cancelled) {
@@ -216,7 +221,9 @@ class SpaceController extends Controller
                 : 'L\'état de cette réservation vient de changer. Vérifiez-le avant de réessayer.');
         }
 
-        return back()->with('success', 'Réservation annulée avec succès.');
+        return back()->with('success', $reservation->refresh()->refund_status
+            ? 'Réservation annulée. Son montant vous est intégralement remboursé.'
+            : 'Réservation annulée avec succès.');
     }
 
     private function requestedDate(Request $request): Carbon

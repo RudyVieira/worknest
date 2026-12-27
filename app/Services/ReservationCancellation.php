@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\RefundUnavailable;
 use App\Models\Reservation;
 use Illuminate\Support\Facades\DB;
 use Stripe\Exception\ApiErrorException;
@@ -12,15 +13,18 @@ class ReservationCancellation
     public function __construct(
         private readonly StripeGateway $stripe,
         private readonly ReservationPayment $payment,
+        private readonly ReservationRefund $refund,
     ) {}
 
     /**
-     * Cancel a reservation and close its payment, so that it can no longer be paid.
+     * Cancel a reservation: close its payment if it is waiting, refund it if it is
+     * paid and cancelled early enough.
      *
      * Returns false when the reservation is still valid, because its payment has
      * just succeeded or is being processed.
      *
      * @throws ApiErrorException
+     * @throws RefundUnavailable
      */
     public function cancel(Reservation $reservation): bool
     {
@@ -36,7 +40,11 @@ class ReservationCancellation
                 return false;
             }
 
-            $locked->update(['status' => 'CANCELLED']);
+            if ($locked->isRefundable()) {
+                $this->refund->refund($locked);
+            }
+
+            $locked->update(['status' => 'CANCELLED', 'cancelled_at' => now()]);
             $locked->zapAppointment?->update(['is_available' => true]);
 
             return true;
